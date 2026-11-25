@@ -58,7 +58,7 @@
                 <td>
                     <span class="brand">CP</span>
                     <h1 style="margin-top: 6px;">Estado de cuenta</h1>
-                    <p class="muted">{{ config('app.name') }}</p>
+                    <p class="muted"></p>
                 </td>
                 <td class="code">
                     {{ $payable->codigo }}<br>
