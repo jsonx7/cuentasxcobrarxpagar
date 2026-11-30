@@ -51,6 +51,7 @@ php artisan migrate:fresh --seed --force      # solo local: borra y recrea la BD
 - URIs en español, nombres de ruta en inglés: `/clientes` = `clients.*`, `/materiales` = `materials.*`, `/proveedores` = `suppliers.*`, `/cuentas-por-cobrar` = `receivables.*`, `/abonos` = `payments.*`, `/cuentas-por-pagar` = `payables.*`, `/pagos` = `payable-payments.*`. Respetar el mapeo `->names()`.
 - Los resources usan parámetros `{client}`, `{material}`, `{supplier}`, `{receivable}`, `{payment}`, `{payable}`, `{payablePayment}` y `{user}` (no en español), con `whereNumber` para evitar colisiones con `create`.
 - Laravel 13 no tiene `app/Http/Kernel.php`: el alias `role` y el middleware se registran en `bootstrap/app.php`.
+- El sidebar (`resources/views/layouts/app.blade.php`) separa dos secciones: «Cuentas por cobrar» (Clientes, Cuentas por cobrar, Abonos, Materiales) y «Cuentas por pagar» (Proveedores, Cuentas por pagar, Próximos pagos, Pagos vencidos, Pagos). Panel, Reportes y Usuarios quedan fuera de esas secciones. El resaltado activo de `payables.index` usa rutas específicas para no iluminar también los reportes; `payables.upcoming*` cubre HTML y PDF.
 
 ## Despliegue
 

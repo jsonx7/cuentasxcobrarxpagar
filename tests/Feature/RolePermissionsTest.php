@@ -193,6 +193,44 @@ class RolePermissionsTest extends TestCase
         $this->actingAs($user)->post(route('payables.cancel', $payable))->assertForbidden();
     }
 
+    #[Test]
+    public function the_sidebar_groups_receivables_and_payables_in_separate_sections(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::Consulta]);
+
+        $html = (string) $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->getContent();
+
+        preg_match('/<nav\b[^>]*>.*?<\/nav>/s', $html, $coincidencias);
+        $nav = $coincidencias[0] ?? '';
+
+        $this->assertStringContainsString('>Cuentas por cobrar</p>', $nav);
+        $this->assertStringContainsString('>Cuentas por pagar</p>', $nav);
+        $this->assertStringNotContainsString('>Cobros</p>', $nav);
+        $this->assertStringNotContainsString('>Pagos y recursos</p>', $nav);
+
+        $posiciones = [
+            strpos($nav, 'href="'.route('clients.index').'"'),
+            strpos($nav, 'href="'.route('payments.index').'"'),
+            strpos($nav, 'href="'.route('materials.index').'"'),
+            strpos($nav, 'href="'.route('suppliers.index').'"'),
+            strpos($nav, 'href="'.route('payables.index').'"'),
+            strpos($nav, 'href="'.route('payables.upcoming').'"'),
+            strpos($nav, 'href="'.route('payables.overdue').'"'),
+            strpos($nav, 'href="'.route('payable-payments.index').'"'),
+        ];
+
+        foreach ($posiciones as $posicion) {
+            $this->assertIsInt($posicion);
+        }
+
+        $ordenadas = $posiciones;
+        sort($ordenadas);
+
+        $this->assertSame($ordenadas, $posiciones);
+    }
+
     private function createReceivable(Client $client): Receivable
     {
         return Receivable::create([

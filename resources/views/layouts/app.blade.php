@@ -49,7 +49,7 @@
                 Panel
             </a>
 
-            <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Cobros</p>
+            <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Cuentas por cobrar</p>
 
             <a href="{{ route('clients.index') }}"
                class="{{ $navItem }} {{ request()->routeIs('clients.*') ? $navActive : $navIdle }}">
@@ -69,13 +69,13 @@
                 Abonos
             </a>
 
-            <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Pagos y recursos</p>
-
             <a href="{{ route('materials.index') }}"
                class="{{ $navItem }} {{ request()->routeIs('materials.*') ? $navActive : $navIdle }}">
                 <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
                 Materiales
             </a>
+
+            <p class="px-3 pt-4 pb-1 text-xs font-semibold uppercase tracking-wider text-slate-500">Cuentas por pagar</p>
 
             <a href="{{ route('suppliers.index') }}"
                class="{{ $navItem }} {{ request()->routeIs('suppliers.*') ? $navActive : $navIdle }}">
@@ -84,9 +84,21 @@
             </a>
 
             <a href="{{ route('payables.index') }}"
-               class="{{ $navItem }} {{ request()->routeIs('payables.*') ? $navActive : $navIdle }}">
+               class="{{ $navItem }} {{ request()->routeIs('payables.index', 'payables.create', 'payables.store', 'payables.show', 'payables.cancel', 'payables.destroy', 'payables.pdf') ? $navActive : $navIdle }}">
                 <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
                 Cuentas por pagar
+            </a>
+
+            <a href="{{ route('payables.upcoming') }}"
+               class="{{ $navItem }} {{ request()->routeIs('payables.upcoming*') ? $navActive : $navIdle }}">
+                <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+                Próximos pagos
+            </a>
+
+            <a href="{{ route('payables.overdue') }}"
+               class="{{ $navItem }} {{ request()->routeIs('payables.overdue') ? $navActive : $navIdle }}">
+                <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+                Pagos vencidos
             </a>
 
             <a href="{{ route('payable-payments.index') }}"
