@@ -15,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class PayableController extends Controller
@@ -94,6 +95,42 @@ class PayableController extends Controller
         ]);
     }
 
+    public function upcoming(Request $request): View
+    {
+        $data = $this->upcomingData($request);
+
+        $perPage = 15;
+        $pagina = max((int) $request->integer('page', 1), 1);
+        $payables = new LengthAwarePaginator(
+            $data['obligaciones']->forPage($pagina, $perPage)->values(),
+            $data['obligaciones']->count(),
+            $perPage,
+            $pagina,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
+        return view('payables.upcoming', [
+            ...$data,
+            'payables' => $payables,
+            'filtros' => $request->only(['q', 'proveedor', 'desde', 'hasta']),
+            'suppliers' => Supplier::query()->orderBy('nombre')->get(['id', 'nombre']),
+        ]);
+    }
+
+    public function upcomingPdf(Request $request): Response
+    {
+        $data = $this->upcomingData($request);
+
+        $pdf = Pdf::loadView('pdf.payable-upcoming', [
+            ...$data,
+            'filtros' => $request->only(['q', 'proveedor', 'desde', 'hasta']),
+        ])
+            ->setPaper('letter', 'landscape')
+            ->setOption('defaultFont', 'DejaVu Sans');
+
+        return $pdf->download('proximos-pagos-'.now()->format('Y-m-d').'.pdf');
+    }
+
     public function create(): View
     {
         return view('payables.create', [
@@ -161,6 +198,56 @@ class PayableController extends Controller
         return redirect()
             ->route('payables.index')
             ->with('success', 'Obligación eliminada definitivamente.');
+    }
+
+    /**
+     * Recordatorios futuros de obligaciones abiertas, ordenados por fecha.
+     *
+     * @return array{obligaciones: Collection<int, Payable>, totales: array<string, mixed>}
+     */
+    private function upcomingData(Request $request): array
+    {
+        $filtros = $request->only(['q', 'proveedor', 'desde', 'hasta']);
+
+        $obligaciones = Payable::query()
+            ->active()
+            ->with('supplier')
+            ->withSum('payments', 'monto')
+            ->withCount(['payments as abonos_count' => fn ($query) => $query->where('es_prima', false)])
+            ->search($filtros['q'] ?? null)
+            ->when($filtros['proveedor'] ?? null, fn (Builder $query, $proveedor) => $query->where('supplier_id', $proveedor))
+            ->get()
+            ->filter(function (Payable $payable) use ($filtros) {
+                $fecha = $payable->fecha_proxima_pago;
+
+                if (! $fecha || $fecha->lt(today())) {
+                    return false;
+                }
+
+                if (! empty($filtros['desde']) && $fecha->toDateString() < $filtros['desde']) {
+                    return false;
+                }
+
+                if (! empty($filtros['hasta']) && $fecha->toDateString() > $filtros['hasta']) {
+                    return false;
+                }
+
+                return true;
+            })
+            ->sortBy(fn (Payable $payable) => $payable->fecha_proxima_pago)
+            ->values();
+
+        return [
+            'obligaciones' => $obligaciones,
+            'totales' => [
+                'cantidad' => $obligaciones->count(),
+                'deuda' => round($obligaciones->sum(fn (Payable $payable) => (float) $payable->monto), 2),
+                'pagado' => round($obligaciones->sum(fn (Payable $payable) => $payable->total_pagado), 2),
+                'saldo' => round($obligaciones->sum(fn (Payable $payable) => $payable->saldo_pendiente), 2),
+                'proximos30' => $obligaciones->filter(fn (Payable $payable) => $payable->fecha_proxima_pago->lte(today()->addDays(30)))->count(),
+                'primera' => $obligaciones->first()?->fecha_proxima_pago,
+            ],
+        ];
     }
 
     private function filteredQuery(Request $request): Builder

@@ -173,6 +173,9 @@ class RolePermissionsTest extends TestCase
         $this->actingAs($user)->get(route('payments.index'))->assertOk();
         $this->actingAs($user)->get(route('payables.index'))->assertOk();
         $this->actingAs($user)->get(route('payables.show', $payable))->assertOk();
+        $this->actingAs($user)->get(route('payables.overdue'))->assertOk();
+        $this->actingAs($user)->get(route('payables.upcoming'))->assertOk();
+        $this->actingAs($user)->get(route('payables.upcoming.pdf'))->assertOk();
         $this->actingAs($user)->get(route('payable-payments.index'))->assertOk();
         $this->actingAs($user)->get(route('reports.index'))->assertOk();
         $this->actingAs($user)->get(route('reports.consolidated'))->assertOk();

@@ -31,6 +31,7 @@ UI, validaciones y mensajes en español. El plan de amortización mensual y la m
   - Si al crear la obligación se abonó **prima o anticipo**, marca la opción e indica monto y fecha: se registra como un pago con concepto «Prima», descuenta el saldo y aparece en el historial (se puede eliminar como cualquier otro pago). La prima es un anticipo: **no mueve** la próxima fecha de pago.
   - Estados: pendiente, parcial, pagado y cancelado.
   - El detalle permite descargar el **estado de cuenta** en PDF: total de la deuda, pagado, saldo, próxima fecha e historial de pagos con concepto.
+  - Reporte de **próximos pagos** (`/cuentas-por-pagar/proximos`): recordatorios con fecha desde hoy, ordenados por fecha, con filtros por texto/proveedor/rango de fechas y exportación a PDF. Complementa la vista de pagos vencidos.
 - **Reportes**: consolidado general (cobrar y pagar) y cuotas con mora pendiente —vencidas o ya pagadas— con días de atraso, ambos exportables a PDF. Panel con totales, próximos vencimientos y obligaciones por vencer.
 - **Usuarios y roles**:
   - `admin`: acceso total, incluida la administración de usuarios.

@@ -85,6 +85,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('cuentas-por-pagar/vencidas', [PayableController::class, 'overdue'])
         ->name('payables.overdue');
+    Route::get('cuentas-por-pagar/proximos', [PayableController::class, 'upcoming'])
+        ->name('payables.upcoming');
+    Route::get('cuentas-por-pagar/proximos/pdf', [PayableController::class, 'upcomingPdf'])
+        ->name('payables.upcoming.pdf');
 
     Route::get('cuentas-por-pagar/{payable}/pdf', [PayableController::class, 'pdf'])
         ->name('payables.pdf')

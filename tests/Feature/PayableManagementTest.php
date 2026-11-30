@@ -21,6 +21,7 @@ class PayableManagementTest extends TestCase
     {
         $this->get(route('suppliers.index'))->assertRedirect(route('login'));
         $this->get(route('payables.index'))->assertRedirect(route('login'));
+        $this->get(route('payables.upcoming'))->assertRedirect(route('login'));
         $this->get(route('payable-payments.index'))->assertRedirect(route('login'));
     }
 
@@ -515,6 +516,132 @@ class PayableManagementTest extends TestCase
     }
 
     #[Test]
+    public function the_upcoming_payment_report_lists_only_future_open_reminders_in_order(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $supplier = $this->createSupplier();
+
+        $manana = $this->createPayable($supplier, 200, [
+            'codigo' => 'CP-PROX-0001',
+            'concepto' => 'Pago en dos días',
+            'fecha_primer_pago' => now()->addDays(2)->toDateString(),
+        ]);
+        $lejos = $this->createPayable($supplier, 300, [
+            'codigo' => 'CP-PROX-0002',
+            'concepto' => 'Pago en diez días',
+            'fecha_primer_pago' => now()->addDays(10)->toDateString(),
+        ]);
+        $vencido = $this->createPayable($supplier, 400, [
+            'codigo' => 'CP-PROX-0003',
+            'concepto' => 'Recordatorio vencido',
+            'fecha_primer_pago' => now()->subDay()->toDateString(),
+        ]);
+        $pagado = $this->createPayable($supplier, 500, [
+            'codigo' => 'CP-PROX-0004',
+            'concepto' => 'Obligación pagada',
+            'fecha_primer_pago' => now()->addDays(3)->toDateString(),
+            'estado' => PayableStatus::Pagado,
+        ]);
+        $cancelado = $this->createPayable($supplier, 600, [
+            'codigo' => 'CP-PROX-0005',
+            'concepto' => 'Obligación cancelada',
+            'fecha_primer_pago' => now()->addDays(4)->toDateString(),
+            'estado' => PayableStatus::Cancelado,
+        ]);
+
+        $this->actingAs($admin)->get(route('payables.upcoming'))
+            ->assertOk()
+            ->assertSee('Próximos pagos')
+            ->assertSeeInOrder([$manana->codigo, $lejos->codigo])
+            ->assertDontSee($vencido->codigo)
+            ->assertDontSee($pagado->codigo)
+            ->assertDontSee($cancelado->codigo)
+            ->assertViewHas('totales.cantidad', 2)
+            ->assertViewHas('totales.saldo', 500.0);
+    }
+
+    #[Test]
+    public function the_upcoming_payment_report_can_be_filtered_and_exported_to_pdf(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $supplier = $this->createSupplier();
+        $otroSupplier = Supplier::create([
+            'nombre' => 'Otro Proveedor',
+            'nit' => '0615-222222-222-2',
+            'activo' => true,
+        ]);
+
+        $dentro = $this->createPayable($supplier, 200, [
+            'codigo' => 'CP-FIL-0001',
+            'concepto' => 'Factura en rango',
+            'fecha_primer_pago' => now()->addDays(5)->toDateString(),
+        ]);
+        $fueraRango = $this->createPayable($supplier, 300, [
+            'codigo' => 'CP-FIL-0002',
+            'concepto' => 'Factura fuera de rango',
+            'fecha_primer_pago' => now()->addDays(40)->toDateString(),
+        ]);
+        $otroProveedor = $this->createPayable($otroSupplier, 400, [
+            'codigo' => 'CP-FIL-0003',
+            'concepto' => 'Factura de otro proveedor',
+            'fecha_primer_pago' => now()->addDays(6)->toDateString(),
+        ]);
+
+        $filtros = [
+            'proveedor' => $supplier->id,
+            'desde' => now()->addDay()->toDateString(),
+            'hasta' => now()->addDays(10)->toDateString(),
+        ];
+
+        $this->actingAs($admin)->get(route('payables.upcoming', $filtros))
+            ->assertOk()
+            ->assertSee($dentro->codigo)
+            ->assertDontSee($fueraRango->codigo)
+            ->assertDontSee($otroProveedor->codigo);
+
+        $response = $this->actingAs($admin)->get(route('payables.upcoming.pdf', $filtros));
+
+        $response->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        $this->assertStringContainsString(
+            'proximos-pagos-',
+            (string) $response->headers->get('content-disposition')
+        );
+    }
+
+    #[Test]
+    public function upcoming_and_overdue_reports_show_positive_day_counts(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $supplier = $this->createSupplier();
+
+        $this->createPayable($supplier, 100, [
+            'codigo' => 'CP-DIAS-0001',
+            'concepto' => 'Factura con 25 días de plazo',
+            'fecha_primer_pago' => now()->addDays(25)->toDateString(),
+        ]);
+        $vencida = $this->createPayable($supplier, 200, [
+            'codigo' => 'CP-DIAS-0002',
+            'concepto' => 'Factura con 10 días de atraso',
+            'fecha_primer_pago' => now()->subDays(10)->toDateString(),
+        ]);
+
+        $this->actingAs($admin)->get(route('payables.upcoming'))
+            ->assertOk()
+            ->assertSee('25 d')
+            ->assertDontSee('-25 d');
+
+        $respuesta = $this->actingAs($admin)->get(route('payables.overdue'))
+            ->assertOk()
+            ->assertSee($vencida->codigo);
+
+        $this->assertMatchesRegularExpression(
+            '/text-center text-slate-600">10<\/td>/',
+            (string) $respuesta->getContent()
+        );
+    }
+
+    #[Test]
     public function the_payable_status_pdf_can_be_downloaded(): void
     {
         $admin = User::factory()->admin()->create();
@@ -551,6 +678,8 @@ class PayableManagementTest extends TestCase
         $this->actingAs($user)->get(route('payables.show', $payable))->assertOk();
         $this->actingAs($user)->get(route('payables.pdf', $payable))->assertOk();
         $this->actingAs($user)->get(route('payables.overdue'))->assertOk();
+        $this->actingAs($user)->get(route('payables.upcoming'))->assertOk();
+        $this->actingAs($user)->get(route('payables.upcoming.pdf'))->assertOk();
         $this->actingAs($user)->get(route('payable-payments.index'))->assertOk();
 
         $this->actingAs($user)->get(route('payables.create'))->assertForbidden();

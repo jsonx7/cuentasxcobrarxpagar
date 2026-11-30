@@ -25,6 +25,9 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('payables.upcoming') }}" class="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-white px-4 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-50">
+                Ver próximos pagos
+            </a>
             <a href="{{ route('payables.overdue') }}" class="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-white px-4 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-50">
                 Ver pagos vencidos
             </a>

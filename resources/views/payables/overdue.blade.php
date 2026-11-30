@@ -13,6 +13,10 @@
             Volver a cuentas por pagar
         </a>
 
+        <a href="{{ route('payables.upcoming') }}" class="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-white px-3.5 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-50">
+            Ver próximos pagos
+        </a>
+
         @if ($user?->canWrite())
             <a href="{{ route('payables.create') }}" class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
@@ -79,7 +83,7 @@
                             </td>
                             <td class="px-5 py-3 text-slate-600">{{ $payable->concepto }}</td>
                             <td class="whitespace-nowrap px-5 py-3 font-medium text-rose-600">{{ $payable->fecha_proxima_pago->format('d/m/Y') }}</td>
-                            <td class="px-5 py-3 text-center text-slate-600">{{ $payable->fecha_proxima_pago->diffInDays(today()) }}</td>
+                            <td class="px-5 py-3 text-center text-slate-600">{{ (int) round($payable->fecha_proxima_pago->diffInDays(today(), true)) }}</td>
                             <td class="px-5 py-3 text-right font-medium text-slate-800"><x-money :value="$payable->monto" /></td>
                             <td class="px-5 py-3 text-right text-slate-500"><x-money :value="$payable->total_pagado" /></td>
                             <td class="px-5 py-3 text-right font-medium text-amber-600"><x-money :value="$payable->saldo_pendiente" /></td>

@@ -217,7 +217,7 @@
                     </div>
                     <p class="text-xs text-slate-500">Recordatorios mensuales de cuentas por pagar. Solo recordatorio, sin mora ni intereses.</p>
                 </div>
-                <a href="{{ route('payables.index') }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Ver todas</a>
+                <a href="{{ route('payables.upcoming') }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Ver reporte</a>
             </div>
 
             @if ($obligacionesPorVencer->isEmpty())
