@@ -65,7 +65,7 @@
                                 <label for="codigo" class="block text-sm font-medium text-slate-700">Código del contrato <span class="text-slate-400">(opcional)</span></label>
                                 <input id="codigo" name="codigo" type="text" maxlength="30" value="{{ old('codigo') }}"
                                     class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm uppercase text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-                                    placeholder="Ej. CR-2026-0099 (si se deja vacío se genera automáticamente)">
+                                    placeholder="Ej. CR-2026-0099">
                                 <p class="mt-1 text-xs text-slate-400">Si no lo indicas, el sistema asigna el siguiente código disponible.</p>
                                 <x-input-error name="codigo" />
                             </div>
@@ -98,9 +98,9 @@
                                         class="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-8 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
                                     <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-sm font-medium text-slate-400">%</span>
                                 </div>
-                                <p class="mt-1 text-xs leading-relaxed text-slate-400">
+                               <!--  <p class="mt-1 text-xs leading-relaxed text-slate-400">
                                     Mora = saldo capital de la cuota vencida × tasa ÷ 30 × días de atraso. No se capitaliza ni se suma al contrato.
-                                </p>
+                                </p> -->
                                 <x-input-error name="tasa_mora_mensual" />
                             </div>
 
