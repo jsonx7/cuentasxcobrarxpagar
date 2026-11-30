@@ -43,7 +43,6 @@
                             class="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-3 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                             placeholder="0.00">
                     </div>
-                    <p class="mt-1 text-xs text-slate-400">Se sugiere automáticamente en el modal de abonos.</p>
                     <x-input-error name="precio" />
                 </div>
             </div>

@@ -21,7 +21,6 @@
                 <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-100 px-5 py-4">
                         <h2 class="text-sm font-semibold text-slate-800">Datos de la obligación</h2>
-                        <p class="text-xs text-slate-500">No se maneja número de cuotas: los abonos se registran con su concepto y el recordatorio se mueve cada mes.</p>
                     </div>
 
                     <div class="grid gap-5 p-5 sm:grid-cols-2">
@@ -41,7 +40,7 @@
                             <label for="codigo" class="block text-sm font-medium text-slate-700">Número de obligación <span class="text-slate-400">(opcional)</span></label>
                             <input id="codigo" name="codigo" type="text" maxlength="30" value="{{ old('codigo') }}"
                                 class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm uppercase text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
-                                placeholder="Ej. CP-2026-0099 (si se deja vacío se genera automáticamente)">
+                                placeholder="Ej. CP-2026-0099">
                             <p class="mt-1 text-xs text-slate-400">Si no lo indicas, el sistema asigna el siguiente código disponible.</p>
                             <x-input-error name="codigo" />
                         </div>
@@ -61,8 +60,7 @@
                                 <input id="monto" name="monto" type="number" step="0.01" min="1" required value="{{ old('monto') }}"
                                     class="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-3 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
                                     placeholder="500.00">
-                            </div>
-                            <p class="mt-1 text-xs text-slate-400">De este total se descontarán la prima y cada abono registrado.</p>
+                            </div>  
                             <x-input-error name="monto" />
                         </div>
 
@@ -77,7 +75,7 @@
                             <label for="fecha_primer_pago" class="block text-sm font-medium text-slate-700">Primera fecha de pago <span class="text-rose-500">*</span></label>
                             <input id="fecha_primer_pago" name="fecha_primer_pago" type="date" required value="{{ old('fecha_primer_pago', now()->addMonthNoOverflow()->toDateString()) }}"
                                 class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
-                            <p class="mt-1 text-xs text-slate-400">Los recordatorios serán mensuales desde esta fecha. Cada abono moverá la próxima fecha un mes, hasta que el saldo sea cero. Solo es un recordatorio: no genera intereses ni mora.</p>
+                            <p class="mt-1 text-xs text-slate-400">Los recordatorios serán mensuales desde esta fecha.</p>
                             <x-input-error name="fecha_primer_pago" />
                         </div>
 
@@ -87,7 +85,7 @@
                                     class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
                                 <span>
                                     <span class="block text-sm font-medium text-slate-800">Sí se abonó prima o anticipo</span>
-                                    <span class="mt-0.5 block text-xs text-slate-500">Se registrará como un pago con concepto «Prima», descontará el total y no moverá la primera fecha de pago.</span>
+                                    <span class="mt-0.5 block text-xs text-slate-500">Se registrará como un pago con concepto «Prima»</span>
                                 </span>
                             </label>
                             <x-input-error name="tiene_prima" />
