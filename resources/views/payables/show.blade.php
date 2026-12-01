@@ -203,61 +203,111 @@
         </section>
 
         @if ($user?->canWrite() && ! $payable->isCancelado() && ! $payable->isPagado())
-            <div x-show="open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" role="dialog" aria-modal="true">
-                <form method="POST" action="{{ route('payable-payments.store', $payable) }}" class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-                    @csrf
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <h2 class="text-lg font-semibold text-slate-900">Registrar pago</h2>
-                            <p class="mt-1 text-sm text-slate-500">Saldo pendiente: <span x-text="money({{ (float) $payable->saldo_pendiente }})"></span></p>
+            <div x-show="open" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="payable-payment-modal-title">
+                <div class="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" @click="close()"></div>
+
+                <div class="relative flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
+                    <div class="flex items-start justify-between gap-4 border-b border-slate-100 bg-slate-50/80 px-6 py-4">
+                        <div class="flex items-start gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"/></svg>
+                            </span>
+                            <div>
+                                <h3 id="payable-payment-modal-title" class="text-base font-semibold text-slate-900">Registrar pago</h3>
+                                <p class="text-xs text-slate-500">Saldo pendiente: <span class="font-semibold text-slate-700"><x-money :value="$payable->saldo_pendiente" /></span></p>
+                            </div>
                         </div>
-                        <button type="button" @click="close()" class="text-slate-400 hover:text-slate-600" aria-label="Cerrar">✕</button>
+                        <button type="button" class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-200 hover:text-slate-600" @click="close()" aria-label="Cerrar">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
                     </div>
 
-                    <div class="mt-5 space-y-4">
-                        <div>
-                            <label for="payable-fecha-pago" class="block text-sm font-medium text-slate-700">Fecha de pago</label>
-                            <input type="date" id="payable-fecha-pago" name="fecha_pago" x-model="fecha" required class="mt-1 w-full rounded-lg border-slate-300 text-sm">
-                            @error('fecha_pago')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
-                        </div>
-                        <div>
-                            <label for="payable-monto-pago" class="block text-sm font-medium text-slate-700">Monto a pagar</label>
-                            <input type="number" step="0.01" min="0.01" id="payable-monto-pago" name="monto" x-model.number="monto" x-ref="montoInput" required class="mt-1 w-full rounded-lg border-slate-300 text-sm">
-                            @error('monto')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
-                        </div>
-                        <div>
-                            <label for="payable-concepto-pago" class="block text-sm font-medium text-slate-700">Concepto del pago <span class="text-rose-500">*</span></label>
-                            <input type="text" id="payable-concepto-pago" name="concepto" x-model="concepto" maxlength="160" required
-                                class="mt-1 w-full rounded-lg border-slate-300 text-sm"
-                                placeholder="Ej. Pago factura de octubre">
-                            @error('concepto')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
-                        </div>
-                        <div>
-                            <label for="payable-metodo-pago" class="block text-sm font-medium text-slate-700">Método</label>
-                            <select id="payable-metodo-pago" name="metodo" x-model="metodo" required class="mt-1 w-full rounded-lg border-slate-300 text-sm">
-                                @foreach ($metodosPago as $valor => $etiqueta)
-                                    <option value="{{ $valor }}">{{ $etiqueta }}</option>
-                                @endforeach
-                            </select>
-                            @error('metodo')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
-                        </div>
-                        <div>
-                            <label for="payable-referencia-pago" class="block text-sm font-medium text-slate-700">Referencia (opcional)</label>
-                            <input type="text" id="payable-referencia-pago" name="referencia" x-model="referencia" maxlength="80" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
-                            @error('referencia')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
-                        </div>
-                        <div>
-                            <label for="payable-notas-pago" class="block text-sm font-medium text-slate-700">Notas (opcional)</label>
-                            <textarea id="payable-notas-pago" name="notas" x-model="notas" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border-slate-300 text-sm"></textarea>
-                            @error('notas')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
-                        </div>
-                    </div>
+                    <form method="POST" action="{{ route('payable-payments.store', $payable) }}" class="flex min-h-0 flex-1 flex-col">
+                        @csrf
 
-                    <div class="mt-6 flex justify-end gap-2">
-                        <button type="button" @click="close()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
-                        <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Guardar pago</button>
-                    </div>
-                </form>
+                        <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                            <section>
+                                <div class="mb-3 flex items-center gap-2">
+                                    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">1</span>
+                                    <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Datos del pago</h4>
+                                </div>
+                                <div class="grid gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <label for="payable-monto-pago" class="block text-sm font-medium text-slate-700">Monto a pagar <span class="text-rose-500">*</span></label>
+                                        <div class="relative mt-1.5">
+                                            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm font-medium text-slate-400">$</span>
+                                            <input id="payable-monto-pago" name="monto" type="number" step="0.01" min="0.01" x-model.number="monto" x-ref="montoInput" required
+                                                class="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                                        </div>
+                                        @error('monto')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                                    </div>
+
+                                    <div>
+                                        <label for="payable-fecha-pago" class="block text-sm font-medium text-slate-700">Fecha de pago <span class="text-rose-500">*</span></label>
+                                        <input id="payable-fecha-pago" name="fecha_pago" type="date" x-model="fecha" required
+                                            class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                                        @error('fecha_pago')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                                    </div>
+
+                                    <div class="sm:col-span-2">
+                                        <label for="payable-concepto-pago" class="block text-sm font-medium text-slate-700">Concepto del pago <span class="text-rose-500">*</span></label>
+                                        <input id="payable-concepto-pago" name="concepto" type="text" x-model="concepto" maxlength="160" required
+                                            class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                                            placeholder="Ej. Pago factura de octubre">
+                                        @error('concepto')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                                    </div>
+
+                                    <div class="sm:col-span-2">
+                                        <label for="payable-metodo-pago" class="block text-sm font-medium text-slate-700">Método de pago <span class="text-rose-500">*</span></label>
+                                        <select id="payable-metodo-pago" name="metodo" x-model="metodo" required
+                                            class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                                            @foreach ($metodosPago as $valor => $etiqueta)
+                                                <option value="{{ $valor }}">{{ $etiqueta }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('metodo')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section>
+                                <div class="mb-3 flex items-center gap-2">
+                                    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">2</span>
+                                    <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Detalles adicionales</h4>
+                                </div>
+                                <div class="grid gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <label for="payable-referencia-pago" class="block text-sm font-medium text-slate-700">Referencia</label>
+                                        <input id="payable-referencia-pago" name="referencia" type="text" x-model="referencia" maxlength="80"
+                                            class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                                            placeholder="Número de recibo, boleta o transferencia">
+                                        @error('referencia')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                                    </div>
+                                    <div>
+                                        <label for="payable-notas-pago" class="block text-sm font-medium text-slate-700">Notas</label>
+                                        <input id="payable-notas-pago" name="notas" type="text" x-model="notas" maxlength="500"
+                                            class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20"
+                                            placeholder="Observación opcional del pago…">
+                                        @error('notas')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+
+                        <div class="shrink-0 border-t border-slate-100 bg-white px-6 py-4">
+                            <div class="flex flex-col gap-3 rounded-xl bg-indigo-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div class="text-sm text-indigo-900">
+                                    <p>Saldo pendiente: <strong><x-money :value="$payable->saldo_pendiente" /></strong></p>
+                                    <p class="text-xs text-indigo-700">Monto a registrar: <strong class="text-base" x-text="money(monto || 0)"></strong></p>
+                                </div>
+                                <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500">
+                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                    Registrar pago
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
             </div>
         @endif
     </div>
