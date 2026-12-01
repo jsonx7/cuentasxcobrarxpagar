@@ -2,7 +2,7 @@
 
 @section('title', 'Abonos a cuentas por cobrar')
 @section('heading', 'Abonos')
-@section('subheading', 'Historial de abonos en dinero y materiales registrados a los contratos.')
+@section('subheading', 'Historial de abonos en dinero registrados a los contratos.')
 
 @section('content')
     @php
@@ -14,10 +14,10 @@
     @endphp
 
     <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <x-stat-card label="Total del período" :value="'$'.number_format((float) ($totales['total'] ?? 0), 2)" hint="Dinero, mora y materiales" tone="emerald" />
+        <x-stat-card label="Total del período" :value="'$'.number_format((float) ($totales['total'] ?? 0), 2)" hint="Dinero + mora" tone="emerald" />
         <x-stat-card label="Abonos a cuotas" :value="'$'.number_format((float) ($totales['monto'] ?? 0), 2)" hint="Capital + intereses" tone="indigo" />
         <x-stat-card label="Mora pagada" :value="'$'.number_format((float) ($totales['mora'] ?? 0), 2)" hint="No se capitaliza" tone="rose" />
-        <x-stat-card label="Materiales" :value="'$'.number_format((float) ($totales['materiales'] ?? 0), 2)" hint="Valor de los materiales entregados" tone="amber" />
+        <x-stat-card label="Abonos registrados" :value="number_format((int) ($totales['cantidad'] ?? 0))" hint="En el período filtrado" tone="amber" />
     </div>
 
     <form method="GET" action="{{ route('payments.index') }}" class="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -70,7 +70,6 @@
                             <th class="px-5 py-3">Cliente</th>
                             <th class="px-5 py-3 text-right">A cuotas</th>
                             <th class="px-5 py-3 text-right">Mora</th>
-                            <th class="px-5 py-3 text-right">Materiales</th>
                             <th class="px-5 py-3">Método</th>
                             <th class="px-5 py-3">Referencia</th>
                             <th class="px-5 py-3">Usuario</th>
@@ -89,9 +88,6 @@
                                 <td class="px-5 py-4 text-slate-600">{{ $payment->receivable?->client?->nombre ?? '—' }}</td>
                                 <td class="whitespace-nowrap px-5 py-4 text-right font-medium text-emerald-600"><x-money :value="$payment->monto" /></td>
                                 <td class="whitespace-nowrap px-5 py-4 text-right text-rose-600"><x-money :value="$payment->monto_mora" /></td>
-                                <td class="whitespace-nowrap px-5 py-4 text-right text-amber-600">
-                                    <x-money :value="$payment->materials->sum('monto')" />
-                                </td>
                                 <td class="px-5 py-4"><x-status-badge :status="$payment->metodo" /></td>
                                 <td class="px-5 py-4 font-mono text-xs text-slate-500">{{ $payment->referencia ?: '—' }}</td>
                                 <td class="px-5 py-4 text-slate-500">{{ $payment->user?->name ?? 'Sistema' }}</td>

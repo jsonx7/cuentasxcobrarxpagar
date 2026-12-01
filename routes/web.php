@@ -3,7 +3,6 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\PayableController;
 use App\Http\Controllers\PayablePaymentController;
 use App\Http\Controllers\PaymentController;
@@ -35,15 +34,6 @@ Route::middleware('auth')->group(function () {
         ->names([
             'index' => 'clients.index',
             'show' => 'clients.show',
-        ]);
-
-    Route::resource('materiales', MaterialController::class)
-        ->only(['index', 'show'])
-        ->parameters(['materiales' => 'material'])
-        ->where(['material' => '[0-9]+'])
-        ->names([
-            'index' => 'materials.index',
-            'show' => 'materials.show',
         ]);
 
     Route::resource('proveedores', SupplierController::class)
@@ -115,18 +105,6 @@ Route::middleware('auth')->group(function () {
                 'edit' => 'clients.edit',
                 'update' => 'clients.update',
                 'destroy' => 'clients.destroy',
-            ]);
-
-        Route::resource('materiales', MaterialController::class)
-            ->except(['index', 'show'])
-            ->parameters(['materiales' => 'material'])
-            ->where(['material' => '[0-9]+'])
-            ->names([
-                'create' => 'materials.create',
-                'store' => 'materials.store',
-                'edit' => 'materials.edit',
-                'update' => 'materials.update',
-                'destroy' => 'materials.destroy',
             ]);
 
         Route::resource('proveedores', SupplierController::class)

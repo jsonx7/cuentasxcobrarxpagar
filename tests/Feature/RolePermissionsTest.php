@@ -7,7 +7,6 @@ use App\Enums\PaymentFrequency;
 use App\Enums\ReceivableStatus;
 use App\Enums\UserRole;
 use App\Models\Client;
-use App\Models\Material;
 use App\Models\Payable;
 use App\Models\Receivable;
 use App\Models\Supplier;
@@ -21,7 +20,7 @@ class RolePermissionsTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
-    public function an_operator_can_manage_clients_materials_suppliers_receivables_and_payables(): void
+    public function an_operator_can_manage_clients_suppliers_receivables_and_payables(): void
     {
         $operator = User::factory()->operador()->create();
 
@@ -32,12 +31,6 @@ class RolePermissionsTest extends TestCase
         ])->assertRedirect();
 
         $client = Client::query()->firstOrFail();
-
-        $this->actingAs($operator)->post(route('materials.store'), [
-            'nombre' => 'Material del Operador',
-            'precio' => 10,
-            'activo' => '1',
-        ])->assertRedirect();
 
         $this->actingAs($operator)->post(route('suppliers.store'), [
             'nombre' => 'Proveedor del Operador',
@@ -141,11 +134,6 @@ class RolePermissionsTest extends TestCase
             'nombre' => 'Cliente Consulta',
             'activo' => true,
         ]);
-        $material = Material::create([
-            'nombre' => 'Material Consulta',
-            'precio' => 10,
-            'activo' => true,
-        ]);
         $supplier = Supplier::create([
             'nombre' => 'Proveedor Consulta',
             'activo' => true,
@@ -164,8 +152,6 @@ class RolePermissionsTest extends TestCase
         $this->actingAs($user)->get(route('dashboard'))->assertOk();
         $this->actingAs($user)->get(route('clients.index'))->assertOk();
         $this->actingAs($user)->get(route('clients.show', $client))->assertOk();
-        $this->actingAs($user)->get(route('materials.index'))->assertOk();
-        $this->actingAs($user)->get(route('materials.show', $material))->assertOk();
         $this->actingAs($user)->get(route('suppliers.index'))->assertOk();
         $this->actingAs($user)->get(route('suppliers.show', $supplier))->assertOk();
         $this->actingAs($user)->get(route('receivables.index'))->assertOk();
@@ -182,7 +168,6 @@ class RolePermissionsTest extends TestCase
         $this->actingAs($user)->get(route('reports.overdue'))->assertOk();
 
         $this->actingAs($user)->get(route('clients.create'))->assertForbidden();
-        $this->actingAs($user)->get(route('materials.create'))->assertForbidden();
         $this->actingAs($user)->get(route('suppliers.create'))->assertForbidden();
         $this->actingAs($user)->get(route('receivables.create'))->assertForbidden();
         $this->actingAs($user)->get(route('payables.create'))->assertForbidden();
@@ -209,11 +194,11 @@ class RolePermissionsTest extends TestCase
         $this->assertStringContainsString('>Cuentas por pagar</p>', $nav);
         $this->assertStringNotContainsString('>Cobros</p>', $nav);
         $this->assertStringNotContainsString('>Pagos y recursos</p>', $nav);
+        $this->assertStringNotContainsString('Materiales', $nav);
 
         $posiciones = [
             strpos($nav, 'href="'.route('clients.index').'"'),
             strpos($nav, 'href="'.route('payments.index').'"'),
-            strpos($nav, 'href="'.route('materials.index').'"'),
             strpos($nav, 'href="'.route('suppliers.index').'"'),
             strpos($nav, 'href="'.route('payables.index').'"'),
             strpos($nav, 'href="'.route('payables.upcoming').'"'),

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Enums\PaymentMethod;
 use App\Http\Requests\RegisterPaymentRequest;
 use App\Models\Payment;
-use App\Models\PaymentMaterial;
 use App\Models\Receivable;
 use App\Services\ReceivableService;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,7 +19,7 @@ class PaymentController extends Controller
         $filtros = $request->only(['q', 'desde', 'hasta', 'metodo']);
 
         $query = Payment::query()
-            ->with(['receivable.client', 'user', 'materials.material'])
+            ->with(['receivable.client', 'user'])
             ->betweenDates($filtros['desde'] ?? null, $filtros['hasta'] ?? null)
             ->when($filtros['metodo'] ?? null, fn (Builder $query, $metodo) => $query->where('metodo', $metodo))
             ->when($filtros['q'] ?? null, function (Builder $query, $term) {
@@ -44,10 +43,6 @@ class PaymentController extends Controller
             ->selectRaw('COUNT(*) as cantidad, COALESCE(SUM(monto), 0) as monto, COALESCE(SUM(monto_mora), 0) as mora')
             ->first();
 
-        $valorMateriales = (float) PaymentMaterial::query()
-            ->whereIn('payment_id', (clone $query)->select('payments.id'))
-            ->sum('monto');
-
         $payments = $query
             ->orderByDesc('fecha_pago')
             ->orderByDesc('id')
@@ -62,8 +57,7 @@ class PaymentController extends Controller
                 'cantidad' => (int) ($totales->cantidad ?? 0),
                 'monto' => (float) ($totales->monto ?? 0),
                 'mora' => (float) ($totales->mora ?? 0),
-                'materiales' => $valorMateriales,
-                'total' => round((float) ($totales->monto ?? 0) + (float) ($totales->mora ?? 0) + $valorMateriales, 2),
+                'total' => round((float) ($totales->monto ?? 0) + (float) ($totales->mora ?? 0), 2),
             ],
         ]);
     }

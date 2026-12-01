@@ -126,7 +126,7 @@
                     @if ($user->isAdmin())
                         Tienes acceso completo para registrar clientes, contratos, abonos, obligaciones y administrar usuarios.
                     @elseif ($user->canWrite())
-                        Puedes registrar clientes, materiales, contratos, abonos y obligaciones, pero no administrar usuarios.
+                        Puedes registrar clientes, contratos, abonos y obligaciones, pero no administrar usuarios.
                     @else
                         Tu cuenta es de consulta: puedes revisar la información y descargar reportes.
                     @endif

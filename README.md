@@ -17,12 +17,11 @@ UI, validaciones y mensajes en español. El plan de amortización mensual y la m
   - Tasa de mora mensual configurable por contrato (por defecto 5 %).
   - Contratos inmutables: se crean, se cancelan o se eliminan (sin editar). Se pueden descargar el plan de pagos y el **estado de cuenta** (deuda + historial de pagos) en PDF.
 - **Abonos**:
-  - En dinero, con materiales o mixtos. Cada material registra cantidad, precio unitario y monto; **no se controla inventario**.
+  - Solo en dinero. Se registra el monto, la fecha, el método, la referencia y las notas.
   - Se aplican primero a las cuotas más antiguas (FIFO) o a una cuota específica, mediante `payment_allocations`.
   - Pago de mora separado del capital, con su propia asignación (`tipo='mora'`).
   - Se pueden eliminar y los saldos, estados y mora pagada se restituyen automáticamente.
   - Validación para no pagar más que el saldo de la cuota/contrato ni más mora de la pendiente.
-- **Materiales**: catálogo con código, unidad, precio y estado. No se pueden eliminar si aparecen en un abono.
 - **Proveedores y cuentas por pagar**:
   - Código `CP-{año}-{0001}` automático; también puedes escribir uno propio (se normaliza a mayúsculas y no puede repetirse).
   - Obligaciones con concepto, **total de la deuda**, emisión y **primera fecha de pago**; pagos directos (sin PMT ni número de cuotas).
@@ -35,7 +34,7 @@ UI, validaciones y mensajes en español. El plan de amortización mensual y la m
 - **Reportes**: consolidado general (cobrar y pagar) y cuotas con mora pendiente —vencidas o ya pagadas— con días de atraso, ambos exportables a PDF. Panel con totales, próximos vencimientos y obligaciones por vencer.
 - **Usuarios y roles**:
   - `admin`: acceso total, incluida la administración de usuarios.
-  - `operador`: puede gestionar clientes, materiales, proveedores, contratos, abonos y obligaciones; no puede administrar usuarios.
+  - `operador`: puede gestionar clientes, proveedores, contratos, abonos y obligaciones; no puede administrar usuarios.
   - `consulta`: solo lectura (incluye reportes y PDF).
 - **Auditoría básica**: usuario que registra cada abono u obligación.
 
@@ -83,18 +82,6 @@ Referencias de la hoja:
 | `833.05`  | 5 %   | 1    | `1.39`   |
 
 > El saldo del contrato es `total_a_pagar - total_pagado` (capital + intereses futuros) y no incluye la mora pendiente.
-
----
-
-## Abonos con materiales
-
-En la ficha del contrato, el modal **Nuevo abono** permite capturar dinero, monto para mora y varias filas de materiales (material, cantidad y precio unitario). El total de cada fila es `cantidad × precio_unitario` y el total del abono es `dinero + materiales`.
-
-- Solo materiales ⇒ método `material`.
-- Dinero y materiales ⇒ método `mixto`.
-- Solo dinero ⇒ el método seleccionado (por defecto `efectivo`).
-
-Al eliminar el abono se revierten las asignaciones a cuotas y a mora, y se devuelve el saldo.
 
 ---
 
@@ -165,7 +152,7 @@ php artisan test --filter=RolePermissionsTest
 vendor/bin/pint
 ```
 
-Los tests usan SQLite en memoria (`phpunit.xml`) y `RefreshDatabase`. Cubren la amortización de referencia, la mora del Excel, CRUD de clientes/materiales/proveedores, creación de contratos y su plan, abonos en dinero/materiales/mora y su reversión, validaciones, obligaciones por pagar, PDF y permisos por rol.
+Los tests usan SQLite en memoria (`phpunit.xml`) y `RefreshDatabase`. Cubren la amortización de referencia, la mora del Excel, CRUD de clientes/proveedores, creación de contratos y su plan, abonos en dinero y mora con su reversión, validaciones, obligaciones por pagar, PDF y permisos por rol.
 
 ---
 
@@ -198,13 +185,13 @@ El seeder es idempotente. `AUTORUN_ENABLED=false` evita migraciones automáticas
 ```
 app/
   Enums/                  Roles, frecuencias, estados y métodos de pago
-  Http/Controllers/       Clientes, materiales, proveedores, cobros, abonos, pagos, reportes, usuarios
+  Http/Controllers/       Clientes, proveedores, cobros, abonos, pagos, reportes, usuarios
   Http/Requests/          Validaciones y normalización de DUI/montos
-  Models/                 Client, Material, Supplier, Receivable, Installment, Payment, Payable, ...
+  Models/                 Client, Supplier, Receivable, Installment, Payment, Payable, ...
   Services/
     AmortizationService   Plan mensual de interesmoratorio.xlsx
     MoraService           Mora de interesmoratorio.xlsx (5 % / 30, no capitalizada)
-    ReceivableService     Contratos, abonos en dinero/materiales/mora y reversiones
+    ReceivableService     Contratos, abonos en dinero/mora y reversiones
     PayableService        Obligaciones y pagos directos
     ReceivableCodeGenerator / PayableCodeGenerator
 database/

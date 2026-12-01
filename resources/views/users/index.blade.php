@@ -89,11 +89,11 @@
     <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-sm font-semibold text-slate-800">Administrador</h2>
-            <p class="mt-1 text-xs leading-relaxed text-slate-500">Puede registrar clientes, materiales, proveedores, contratos, abonos, obligaciones y administrar usuarios.</p>
+            <p class="mt-1 text-xs leading-relaxed text-slate-500">Puede registrar clientes, proveedores, contratos, abonos, obligaciones y administrar usuarios.</p>
         </div>
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-sm font-semibold text-slate-800">Operador</h2>
-            <p class="mt-1 text-xs leading-relaxed text-slate-500">Puede registrar clientes, materiales, proveedores, contratos, abonos y obligaciones. No puede administrar usuarios.</p>
+            <p class="mt-1 text-xs leading-relaxed text-slate-500">Puede registrar clientes, proveedores, contratos, abonos y obligaciones. No puede administrar usuarios.</p>
         </div>
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-sm font-semibold text-slate-800">Consulta</h2>

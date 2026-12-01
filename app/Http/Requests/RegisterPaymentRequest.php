@@ -17,24 +17,6 @@ class RegisterPaymentRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $materiales = $this->input('materiales');
-
-        if (is_array($materiales)) {
-            $materiales = array_values(array_filter(
-                $materiales,
-                fn ($fila) => is_array($fila) && filled($fila['material_id'] ?? null)
-            ));
-
-            foreach ($materiales as &$fila) {
-                $fila['material_id'] = (int) ($fila['material_id'] ?? 0) ?: null;
-                $fila['cantidad'] = $this->parseNumber($fila['cantidad'] ?? null);
-                $fila['precio_unitario'] = $this->parseNumber($fila['precio_unitario'] ?? null);
-            }
-            unset($fila);
-
-            $this->merge(['materiales' => $materiales]);
-        }
-
         $this->merge([
             'monto' => $this->parseNumber($this->input('monto')) ?? 0.0,
             'monto_mora' => $this->parseNumber($this->input('monto_mora')) ?? 0.0,
@@ -52,13 +34,8 @@ class RegisterPaymentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'monto' => ['required', 'numeric', 'min:0', 'max:10000000'],
+            'monto' => ['required', 'numeric', 'gt:0', 'max:10000000'],
             'monto_mora' => ['required', 'numeric', 'min:0', 'max:10000000'],
-            'materiales' => ['nullable', 'array'],
-            'materiales.*' => ['array'],
-            'materiales.*.material_id' => ['required', 'integer', 'exists:materials,id'],
-            'materiales.*.cantidad' => ['required', 'numeric', 'min:0.001'],
-            'materiales.*.precio_unitario' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'fecha_pago' => ['required', 'date', 'before_or_equal:today'],
             'metodo' => ['required', Rule::in(array_column(PaymentMethod::cases(), 'value'))],
             'referencia' => ['nullable', 'string', 'max:80'],
@@ -70,13 +47,6 @@ class RegisterPaymentRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
-            $monto = (float) $this->input('monto');
-            $materiales = $this->input('materiales', []);
-
-            if ($monto <= 0 && (! is_array($materiales) || $materiales === [])) {
-                $validator->errors()->add('monto', 'Ingresa un monto en dinero o agrega al menos un material.');
-            }
-
             $installmentId = $this->input('installment_id');
 
             if (! $installmentId) {
@@ -98,13 +68,9 @@ class RegisterPaymentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'monto.required' => 'Ingresa el monto en dinero o agrega materiales.',
+            'monto.required' => 'Ingresa el monto del abono.',
+            'monto.gt' => 'El monto del abono debe ser mayor que cero.',
             'monto_mora.min' => 'El monto para mora no puede ser negativo.',
-            'materiales.*.material_id.required' => 'Selecciona el material.',
-            'materiales.*.material_id.exists' => 'El material seleccionado no existe.',
-            'materiales.*.cantidad.required' => 'Ingresa la cantidad del material.',
-            'materiales.*.cantidad.min' => 'La cantidad debe ser mayor que cero.',
-            'materiales.*.precio_unitario.required' => 'Ingresa el precio unitario.',
             'fecha_pago.before_or_equal' => 'La fecha del abono no puede ser futura.',
             'metodo.required' => 'Selecciona el método de pago.',
         ];
@@ -118,7 +84,6 @@ class RegisterPaymentRequest extends FormRequest
         return [
             'monto' => 'monto',
             'monto_mora' => 'monto para mora',
-            'materiales' => 'materiales',
             'fecha_pago' => 'fecha de pago',
             'metodo' => 'método de pago',
             'referencia' => 'referencia',

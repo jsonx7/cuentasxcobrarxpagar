@@ -141,15 +141,14 @@
     <table class="items">
         <thead>
             <tr>
-                <th style="width: 9%;">Fecha</th>
-                <th style="width: 10%;">Método</th>
-                <th style="width: 13%;">Referencia</th>
-                <th style="width: 22%;">Materiales</th>
-                <th style="width: 10%;" class="right">A cuotas</th>
-                <th style="width: 9%;" class="right">Mora</th>
-                <th style="width: 10%;" class="right">Total</th>
-                <th style="width: 10%;" class="right">Saldo posterior</th>
-                <th style="width: 7%;">Registro</th>
+                <th style="width: 10%;">Fecha</th>
+                <th style="width: 12%;">Método</th>
+                <th style="width: 22%;">Referencia</th>
+                <th style="width: 12%;" class="right">A cuotas</th>
+                <th style="width: 10%;" class="right">Mora</th>
+                <th style="width: 12%;" class="right">Total</th>
+                <th style="width: 12%;" class="right">Saldo posterior</th>
+                <th style="width: 10%;">Registro</th>
             </tr>
         </thead>
         <tbody>
@@ -158,13 +157,6 @@
                     <td>{{ $pago->fecha_pago?->format('d/m/Y') }}</td>
                     <td>{{ $pago->metodo->label() }}</td>
                     <td>{{ $pago->referencia ?: ($pago->notas ?: '—') }}</td>
-                    <td>
-                        @forelse ($pago->materials as $materialPago)
-                            {{ $materialPago->cantidad }} × {{ $materialPago->material?->nombre ?? 'Material' }} (${{ number_format((float) $materialPago->precio_unitario, 2) }})<br>
-                        @empty
-                            —
-                        @endforelse
-                    </td>
                     <td class="right">${{ number_format((float) $pago->monto, 2) }}</td>
                     <td class="right">${{ number_format((float) $pago->monto_mora, 2) }}</td>
                     <td class="right">${{ number_format($pago->total, 2) }}</td>
@@ -173,13 +165,13 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="9" class="center muted" style="padding: 14px;">No hay pagos registrados para este contrato.</td>
+                    <td colspan="8" class="center muted" style="padding: 14px;">No hay pagos registrados para este contrato.</td>
                 </tr>
             @endforelse
         </tbody>
         <tfoot>
             <tr>
-                <td colspan="4">Totales ({{ $receivable->payments->count() }} pago(s))</td>
+                <td colspan="3">Totales ({{ $receivable->payments->count() }} pago(s))</td>
                 <td class="right">${{ number_format($receivable->total_pagado, 2) }}</td>
                 <td class="right">${{ number_format($mora['pagada'], 2) }}</td>
                 <td class="right">${{ number_format($receivable->total_pagado + $mora['pagada'], 2) }}</td>

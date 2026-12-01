@@ -26,12 +26,7 @@
 
     <div x-data="paymentModal({
         today: '{{ now()->toDateString() }}',
-        defaultMethod: 'efectivo',
-        materiales: @js($catalogoMateriales->map(fn ($material) => [
-            'id' => $material->id,
-            'nombre' => $material->nombre,
-            'precio' => $material->precio,
-        ])->values())
+        defaultMethod: 'efectivo'
     })">
         <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <a href="{{ route('receivables.index') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-indigo-600">
@@ -302,7 +297,7 @@
             <div x-show="tab === 'abonos'" x-cloak>
                 @if ($receivable->payments->isEmpty())
                     <div class="p-5">
-                        <x-empty-state title="Sin abonos registrados" description="Los abonos en dinero o materiales aparecerán aquí con su distribución por cuota.">
+                        <x-empty-state title="Sin abonos registrados" description="Los abonos en dinero aparecerán aquí con su distribución por cuota.">
                             @if ($user?->canWrite() && ! $receivable->isCancelado() && ($receivable->saldo_pendiente > 0 || $mora['pendiente'] > 0))
                                 <x-slot:action>
                                     <button type="button" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500" @click="show()">Registrar primer abono</button>
@@ -320,7 +315,6 @@
                                     <th class="px-5 py-3 text-right">Mora</th>
                                     <th class="px-5 py-3 text-right">Saldo posterior</th>
                                     <th class="px-5 py-3">Método</th>
-                                    <th class="px-5 py-3">Materiales</th>
                                     <th class="px-5 py-3">Referencia</th>
                                     <th class="px-5 py-3">Registrado por</th>
                                     <th class="px-5 py-3">Notas</th>
@@ -337,13 +331,6 @@
                                         <td class="whitespace-nowrap px-5 py-4 text-right text-rose-600"><x-money :value="$payment->monto_mora" /></td>
                                         <td class="whitespace-nowrap px-5 py-4 text-right font-medium text-slate-700"><x-money :value="$saldoPosterior[$payment->id] ?? 0" /></td>
                                         <td class="px-5 py-4"><x-status-badge :status="$payment->metodo" /></td>
-                                        <td class="px-5 py-4 text-xs text-slate-500">
-                                            @forelse ($payment->materials as $material)
-                                                <div>{{ $material->cantidad }} × {{ $material->material->nombre }} · <x-money :value="$material->monto" /></div>
-                                            @empty
-                                                —
-                                            @endforelse
-                                        </td>
                                         <td class="px-5 py-4 font-mono text-xs text-slate-500">{{ $payment->referencia ?: '—' }}</td>
                                         <td class="px-5 py-4 text-slate-500">{{ $payment->user?->name ?? 'Sistema' }}</td>
                                         <td class="px-5 py-4 max-w-xs truncate text-slate-500" title="{{ $payment->notas }}">{{ $payment->notas ?: '—' }}</td>
@@ -407,13 +394,13 @@
                             </div>
                             <div class="grid gap-4 sm:grid-cols-2">
                                 <div>
-                                    <label for="monto" class="block text-sm font-medium text-slate-700">Monto en dinero</label>
+                                    <label for="monto" class="block text-sm font-medium text-slate-700">Monto del abono</label>
                                     <div class="relative mt-1.5">
                                         <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm font-medium text-slate-400">$</span>
-                                        <input id="monto" name="monto" type="number" step="0.01" min="0" x-model.number="monto" x-ref="montoInput"
+                                        <input id="monto" name="monto" type="number" step="0.01" min="0.01" x-model.number="monto" x-ref="montoInput"
                                             class="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
                                     </div>
-                                    <p class="mt-1 text-xs text-slate-400">Puedes dejarlo en 0 si entregas solo materiales.</p>
+                                    <p class="mt-1 text-xs text-slate-400">Se aplica a las cuotas pendientes más antiguas.</p>
                                 </div>
 
                                 <div>
@@ -448,47 +435,12 @@
                                 <input id="monto_mora" name="monto_mora" type="number" step="0.01" min="0" x-model.number="montoMora"
                                     class="block w-full rounded-lg border border-rose-200 bg-white py-2 pl-8 pr-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-400/20">
                             </div>
-                            <p class="mt-1 text-xs text-rose-700/80">Se descuenta del total entregado; el resto se aplica a cuotas. Puede pagarse aunque el contrato esté saldado.</p>
-                        </section>
-
-                        <section>
-                            <div class="mb-3 flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-2">
-                                    <span class="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">3</span>
-                                    <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Materiales entregados</h4>
-                                </div>
-                                <button type="button" class="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50" @click="addMaterial()">
-                                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-                                    Agregar
-                                </button>
-                            </div>
-                            <p class="mb-3 text-xs text-slate-400">Se valoran con el precio del catálogo; puedes ajustar el precio unitario.</p>
-
-                            <div class="space-y-3">
-                                <template x-for="(material, index) in materiales" :key="index">
-                                    <div class="grid gap-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-[1fr_80px_110px_32px]">
-                                        <select :name="'materiales[' + index + '][material_id]'" x-model="material.material_id" @change="seleccionarMaterial(index)"
-                                            class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
-                                            <option value="">Selecciona un material…</option>
-                                            <template x-for="item in catalogo" :key="item.id">
-                                                <option :value="item.id" x-text="item.nombre + ' — $' + Number(item.precio).toFixed(2)"></option>
-                                            </template>
-                                        </select>
-                                        <input type="number" step="0.001" min="0.001" placeholder="Cant." :name="'materiales[' + index + '][cantidad]'" x-model.number="material.cantidad"
-                                            class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
-                                        <input type="number" step="0.01" min="0" placeholder="Precio" :name="'materiales[' + index + '][precio_unitario]'" x-model.number="material.precio_unitario"
-                                            class="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
-                                        <button type="button" class="flex h-9 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600" @click="removeMaterial(index)" title="Quitar material" aria-label="Quitar material">
-                                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                                        </button>
-                                    </div>
-                                </template>
-                            </div>
+                            <p class="mt-1 text-xs text-rose-700/80">Se descuenta del monto del abono; el resto se aplica a cuotas. Puede pagarse aunque el contrato esté saldado.</p>
                         </section>
 
                         <section>
                             <div class="mb-3 flex items-center gap-2">
-                                <span class="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">4</span>
+                                <span class="flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-[10px] font-bold text-white">3</span>
                                 <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Detalles adicionales</h4>
                             </div>
                             <div class="grid gap-4 sm:grid-cols-2">
@@ -509,11 +461,10 @@
                     </div>
 
                     <div class="shrink-0 border-t border-slate-100 bg-white px-6 py-4">
-                        <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-4">
-                            <div><span class="text-slate-500">Efectivo</span><p class="font-semibold text-slate-800" x-text="money(efectivo)"></p></div>
-                            <div><span class="text-slate-500">Materiales</span><p class="font-semibold text-slate-800" x-text="money(materialTotal)"></p></div>
-                            <div><span class="text-slate-500">Total entregado</span><p class="font-semibold text-slate-800" x-text="money(total)"></p></div>
+                        <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-3">
+                            <div><span class="text-slate-500">Monto del abono</span><p class="font-semibold text-slate-800" x-text="money(efectivo)"></p></div>
                             <div><span class="text-slate-500">Para mora</span><p class="font-semibold text-rose-600" x-text="money(moraAsignada)"></p></div>
+                            <div><span class="text-slate-500">Aplicado a cuotas</span><p class="font-semibold text-slate-800" x-text="money(totalCuotas)"></p></div>
                         </div>
                         <div class="mt-3 flex flex-col gap-3 rounded-xl bg-indigo-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                             <div class="text-sm text-indigo-900">

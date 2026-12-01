@@ -7,7 +7,6 @@ use App\Enums\PaymentMethod;
 use App\Enums\ReceivableStatus;
 use App\Http\Requests\StoreReceivableRequest;
 use App\Models\Client;
-use App\Models\Material;
 use App\Models\Payment;
 use App\Models\Receivable;
 use App\Services\MoraService;
@@ -87,7 +86,7 @@ class ReceivableController extends Controller
             'creator',
             'installments',
             'payments' => fn ($query) => $query
-                ->with(['user', 'materials.material'])
+                ->with('user')
                 ->latest('fecha_pago')
                 ->latest('id'),
         ]);
@@ -98,7 +97,6 @@ class ReceivableController extends Controller
             'receivable' => $receivable,
             'siguiente' => $siguiente,
             'metodosPago' => PaymentMethod::options(),
-            'catalogoMateriales' => Material::query()->active()->orderBy('nombre')->get(),
             'mora' => $mora->totales($receivable, today()),
         ]);
     }
@@ -121,7 +119,7 @@ class ReceivableController extends Controller
             'creator',
             'installments',
             'payments' => fn ($query) => $query
-                ->with(['user', 'materials.material'])
+                ->with('user')
                 ->latest('fecha_pago')
                 ->latest('id'),
         ]);

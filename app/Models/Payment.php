@@ -47,11 +47,6 @@ class Payment extends Model
         return $this->hasMany(PaymentAllocation::class);
     }
 
-    public function materials(): HasMany
-    {
-        return $this->hasMany(PaymentMaterial::class);
-    }
-
     public function installments(): BelongsToMany
     {
         return $this->belongsToMany(Installment::class, 'payment_allocations')

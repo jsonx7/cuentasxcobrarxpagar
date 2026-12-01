@@ -24,11 +24,15 @@ enum PaymentMethod: string
     }
 
     /**
+     * Métodos disponibles para nuevos abonos. Los casos Material y Mixto se
+     * conservan solo para leer abonos históricos.
+     *
      * @return array<string, string>
      */
     public static function options(): array
     {
         return collect(self::cases())
+            ->reject(fn (self $method) => in_array($method, [self::Material, self::Mixto], true))
             ->mapWithKeys(fn (self $method) => [$method->value => $method->label()])
             ->all();
     }

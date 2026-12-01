@@ -196,6 +196,26 @@ class ReceivableManagementTest extends TestCase
     }
 
     #[Test]
+    public function the_receivable_detail_no_longer_offers_materials(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $receivable = $this->createReceivable($this->createClient());
+        Payment::create([
+            'receivable_id' => $receivable->id,
+            'fecha_pago' => now()->toDateString(),
+            'monto' => 25,
+            'metodo' => PaymentMethod::Efectivo,
+            'user_id' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)->get(route('receivables.show', $receivable))
+            ->assertOk()
+            ->assertSee('Registrar abono')
+            ->assertDontSee('Materiales entregados')
+            ->assertDontSee('material_id');
+    }
+
+    #[Test]
     public function a_consultation_user_can_view_receivables_but_cannot_create_them(): void
     {
         $user = User::factory()->create(['role' => UserRole::Consulta]);

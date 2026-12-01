@@ -93,7 +93,7 @@
         @unless ($isEdit)
             <section class="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-5">
                 <h2 class="text-sm font-semibold text-indigo-900">Sobre los roles</h2>
-                <p class="mt-1 text-xs leading-relaxed text-indigo-800">Los administradores pueden crear y modificar registros y administrar usuarios. Los operadores pueden crear y modificar clientes, materiales, proveedores, contratos, abonos y obligaciones, pero no administrar usuarios. Los usuarios de consulta solo visualizan información y descargan reportes.</p>
+                <p class="mt-1 text-xs leading-relaxed text-indigo-800">Los administradores pueden crear y modificar registros y administrar usuarios. Los operadores pueden crear y modificar clientes, proveedores, contratos, abonos y obligaciones, pero no administrar usuarios. Los usuarios de consulta solo visualizan información y descargan reportes.</p>
             </section>
         @endunless
 

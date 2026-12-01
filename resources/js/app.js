@@ -204,38 +204,10 @@ document.addEventListener('alpine:init', () => {
         notas: '',
         installmentId: '',
         installmentLabel: '',
-        materiales: [],
-        catalogo: config.materiales ?? [],
         errors: config.errors ?? {},
-
-        init() {
-            if (this.materiales.length === 0) {
-                this.addMaterial();
-            }
-        },
-
-        get materialesValidos() {
-            return this.materiales.filter((item) =>
-                item.material_id !== ''
-                && Number(item.cantidad) > 0
-                && Number(item.precio_unitario) >= 0
-            );
-        },
-
-        get materialTotal() {
-            return round2(this.materialesValidos.reduce(
-                (sum, item) => sum + Number(item.cantidad) * Number(item.precio_unitario),
-                0,
-            ));
-        },
 
         get efectivo() {
             return round2(Number(this.monto) || 0);
-        },
-
-        // Total entregado (dinero + materiales). La mora se descuenta de este total.
-        get total() {
-            return round2(this.efectivo + this.materialTotal);
         },
 
         get moraAsignada() {
@@ -243,33 +215,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         get totalCuotas() {
-            return Math.max(round2(this.total - this.moraAsignada), 0);
-        },
-
-        precioMaterial(materialId) {
-            const material = this.catalogo.find((item) => String(item.id) === String(materialId));
-
-            return material ? Number(material.precio) : '';
-        },
-
-        addMaterial(materialId = '', precioUnitario = '') {
-            this.materiales.push({
-                material_id: materialId,
-                cantidad: 1,
-                precio_unitario: precioUnitario !== '' ? precioUnitario : this.precioMaterial(materialId),
-            });
-        },
-
-        removeMaterial(index) {
-            this.materiales.splice(index, 1);
-
-            if (this.materiales.length === 0) {
-                this.addMaterial();
-            }
-        },
-
-        seleccionarMaterial(index) {
-            this.materiales[index].precio_unitario = this.precioMaterial(this.materiales[index].material_id);
+            return Math.max(round2(this.efectivo - this.moraAsignada), 0);
         },
 
         show(preset = null) {
@@ -281,16 +227,6 @@ document.addEventListener('alpine:init', () => {
             this.metodo = config.defaultMethod ?? 'efectivo';
             this.referencia = '';
             this.notas = '';
-            this.materiales = [];
-
-            if (Array.isArray(preset?.materiales)) {
-                preset.materiales.forEach((item) => this.addMaterial(
-                    item.material_id ?? '',
-                    item.precio_unitario ?? '',
-                ));
-            } else {
-                this.addMaterial();
-            }
 
             this.open = true;
 

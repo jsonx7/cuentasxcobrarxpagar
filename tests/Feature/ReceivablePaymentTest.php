@@ -8,16 +8,16 @@ use App\Enums\PaymentMethod;
 use App\Enums\ReceivableStatus;
 use App\Models\Client;
 use App\Models\Installment;
-use App\Models\Material;
 use App\Models\PaymentAllocation;
 use App\Models\Receivable;
 use App\Models\User;
 use App\Services\MoraService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
-class PaymentWithMaterialsTest extends TestCase
+class ReceivablePaymentTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -78,50 +78,34 @@ class PaymentWithMaterialsTest extends TestCase
     }
 
     #[Test]
-    public function a_payment_can_be_made_only_with_materials(): void
+    public function a_payment_requires_a_positive_amount(): void
     {
         $admin = User::factory()->admin()->create();
         $receivable = $this->receivableWithInstallments(monto: 300, cuotas: 3);
-        $material = $this->createMaterial(precio: 25);
 
         $this->actingAs($admin)->post(route('payments.store', $receivable), [
             'monto' => 0,
             'fecha_pago' => now()->toDateString(),
-            'materiales' => [
-                ['material_id' => $material->id, 'cantidad' => 2, 'precio_unitario' => 25],
-            ],
-        ])->assertRedirect(route('receivables.show', $receivable));
+        ])->assertSessionHasErrors('monto');
 
-        $payment = $receivable->payments()->firstOrFail();
-
-        $this->assertSame(PaymentMethod::Material, $payment->metodo);
-        $this->assertEqualsWithDelta(50, (float) $payment->monto, 0.01);
-        $this->assertEqualsWithDelta(50, (float) $payment->materials()->firstOrFail()->monto, 0.01);
-        $this->assertEqualsWithDelta(50, (float) $receivable->fresh()->total_pagado, 0.01);
+        $this->assertDatabaseCount('payments', 0);
     }
 
     #[Test]
-    public function a_money_and_materials_payment_is_recorded_as_mixed(): void
+    public function materials_are_not_available_as_a_payment_method(): void
     {
-        $admin = User::factory()->admin()->create();
-        $receivable = $this->receivableWithInstallments(monto: 300, cuotas: 3);
-        $material = $this->createMaterial(precio: 25);
+        $options = PaymentMethod::options();
 
-        $this->actingAs($admin)->post(route('payments.store', $receivable), [
-            'monto' => 20,
-            'fecha_pago' => now()->toDateString(),
-            'metodo' => PaymentMethod::Transferencia->value,
-            'materiales' => [
-                ['material_id' => $material->id, 'cantidad' => 2, 'precio_unitario' => 25],
-            ],
-        ])->assertRedirect(route('receivables.show', $receivable));
+        $this->assertArrayNotHasKey(PaymentMethod::Material->value, $options);
+        $this->assertArrayNotHasKey(PaymentMethod::Mixto->value, $options);
+        $this->assertArrayHasKey(PaymentMethod::Efectivo->value, $options);
+    }
 
-        $payment = $receivable->payments()->firstOrFail();
-
-        $this->assertSame(PaymentMethod::Mixto, $payment->metodo);
-        $this->assertEqualsWithDelta(70, (float) $payment->monto, 0.01);
-        $this->assertEqualsWithDelta(70, (float) $receivable->fresh()->total_pagado, 0.01);
-        $this->assertDatabaseCount('payment_materials', 1);
+    #[Test]
+    public function the_materials_tables_are_removed(): void
+    {
+        $this->assertFalse(Schema::hasTable('materials'));
+        $this->assertFalse(Schema::hasTable('payment_materials'));
     }
 
     #[Test]
@@ -369,20 +353,6 @@ class PaymentWithMaterialsTest extends TestCase
         ])->assertSessionHasErrors('monto_mora');
 
         $this->assertDatabaseCount('payments', 0);
-    }
-
-    /**
-     * @param  array<string, mixed>  $attributes
-     */
-    private function createMaterial(float $precio = 25): Material
-    {
-        return Material::create([
-            'nombre' => 'Material de Prueba',
-            'codigo' => 'MAT-'.Material::count().'-'.random_int(1, 999),
-            'unidad' => 'unidad',
-            'precio' => $precio,
-            'activo' => true,
-        ]);
     }
 
     private function receivableWithInstallments(

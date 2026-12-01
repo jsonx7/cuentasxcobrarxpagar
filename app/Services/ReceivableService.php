@@ -73,8 +73,8 @@ class ReceivableService
     }
 
     /**
-     * Registra un abono en dinero y/o materiales, aplicando primero las cuotas
-     * más antiguas y luego la mora pendiente de las cuotas vencidas.
+     * Registra un abono en dinero, aplicando primero las cuotas más antiguas
+     * y luego la mora pendiente de las cuotas vencidas.
      *
      * @param  array<string, mixed>  $data
      */
@@ -92,37 +92,13 @@ class ReceivableService
 
             $monto = round((float) ($data['monto'] ?? 0), 2);
 
-            if ($monto < 0) {
+            if ($monto <= 0) {
                 throw ValidationException::withMessages([
-                    'monto' => 'El monto del abono no puede ser negativo.',
+                    'monto' => 'Debe ingresar un monto mayor que cero.',
                 ]);
             }
 
-            $materiales = collect($data['materiales'] ?? [])
-                ->filter(fn ($material) => is_array($material)
-                    && ! blank($material['material_id'] ?? null)
-                    && (float) ($material['cantidad'] ?? 0) > 0)
-                ->map(function (array $material): array {
-                    $cantidad = round((float) $material['cantidad'], 3);
-                    $precioUnitario = round((float) ($material['precio_unitario'] ?? 0), 2);
-
-                    return [
-                        'material_id' => (int) $material['material_id'],
-                        'cantidad' => $cantidad,
-                        'precio_unitario' => $precioUnitario,
-                        'monto' => round($cantidad * $precioUnitario, 2),
-                    ];
-                })
-                ->values();
-
-            if ($monto <= 0 && $materiales->isEmpty()) {
-                throw ValidationException::withMessages([
-                    'monto' => 'Debe ingresar un monto o agregar al menos un material.',
-                ]);
-            }
-
-            $montoMateriales = round((float) $materiales->sum('monto'), 2);
-            $total = round($monto + $montoMateriales, 2);
+            $total = $monto;
             $fechaPago = Carbon::parse($data['fecha_pago'] ?? today())->toDateString();
 
             $montoMora = round((float) ($data['monto_mora'] ?? 0), 2);
@@ -184,10 +160,6 @@ class ReceivableService
                 $metodo = PaymentMethod::tryFrom((string) $metodo) ?? PaymentMethod::Efectivo;
             }
 
-            if ($materiales->isNotEmpty()) {
-                $metodo = $monto > 0 ? PaymentMethod::Mixto : PaymentMethod::Material;
-            }
-
             $payment = Payment::create([
                 'receivable_id' => $receivable->id,
                 'fecha_pago' => $fechaPago,
@@ -198,10 +170,6 @@ class ReceivableService
                 'notas' => $data['notas'] ?? null,
                 'user_id' => $user?->id,
             ]);
-
-            foreach ($materiales as $material) {
-                $payment->materials()->create($material);
-            }
 
             $installments = $receivable->installments()
                 ->whereColumn('monto_pagado', '<', 'monto')
@@ -297,7 +265,7 @@ class ReceivableService
             $receivable->refresh();
             $this->syncStatus($receivable);
 
-            return $payment->load(['installments', 'user', 'materials.material']);
+            return $payment->load(['installments', 'user']);
         });
     }
 
@@ -331,7 +299,6 @@ class ReceivableService
             }
 
             $payment->allocations()->delete();
-            $payment->materials()->delete();
             $payment->delete();
 
             if ($receivable) {
