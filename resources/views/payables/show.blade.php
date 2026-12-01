@@ -206,7 +206,7 @@
             <div x-show="open" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="payable-payment-modal-title">
                 <div class="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" @click="close()"></div>
 
-                <div class="relative flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
+                <div class="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
                     <div class="flex items-start justify-between gap-4 border-b border-slate-100 bg-slate-50/80 px-6 py-4">
                         <div class="flex items-start gap-3">
                             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
