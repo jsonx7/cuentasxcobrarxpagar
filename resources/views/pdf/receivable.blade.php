@@ -186,8 +186,8 @@
     </table>
 
     <div class="footer">
-        <p>{{ config('app.name') }} · Plan generado por {{ $receivable->creator?->name ?? 'Sistema' }} el {{ now()->format('d/m/Y H:i') }}.</p>
-        <p>Este documento es un comprobante informativo del plan de pagos. La mora se calcula y se paga aparte; no se capitaliza. Montos en USD.</p>
+        <p>·Plan generado el {{ now()->format('d/m/Y H:i') }}.</p>
+        <p>Este documento es un comprobante informativo del plan de pagos. Montos en USD.</p>
     </div>
 </body>
 </html>
