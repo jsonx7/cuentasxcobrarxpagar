@@ -24,6 +24,7 @@ php artisan migrate:fresh --seed --force      # solo local: borra y recrea la BD
 
 ## Dominio y trampas
 
+- Los clientes tienen `tipo` (`App\Enums\ClientType`: `natural` o `juridica`, por defecto `natural`). La persona natural exige `nombre` y `dui`; la jurídica exige `nombre`, `nit`, `nrc` y `representante_legal`. Al guardar se limpian los campos que no corresponden al tipo (la jurídica no conserva DUI; la natural no conserva NIT/NRC/representante). `StoreClientRequest` aplica las reglas condicionales y `UpdateClientRequest` solo cambia el `ignore` de los `unique`.
 - El plan de amortización sigue las tablas de `interesmoratorio.xlsx`: tasa periódica = `tasa_anual / 100 / 12`, cuota = PMT, interés = saldo pendiente × tasa periódica y vencimientos mensuales anclados al día del primer pago (`addMonthsNoOverflow`, equivalente a EDATE). Ya no se usa la tasa diaria de `plandepago.xlsx`.
 - Regresión de referencia: `$1500`, 8 %, 30 meses ⇒ cuota `55.33`, interés cuota 1 `10.00`, saldo `1454.67`. Otras regresiones del Excel: `$40000`, 9 %, 36 meses ⇒ cuota `1271.99`, interés 1 `300.00`, saldo `39028.01`; `$64509`, 10 %, 60 meses ⇒ capital cuota 1 `833.05`.
 - `createOptions()` solo ofrece `unico` y `mensual`. Los casos `semanal`, `bisemanal` y `quincenal` se conservan únicamente para contratos heredados; el servicio siempre genera fechas mensuales, aunque reciba una de esas frecuencias.

@@ -75,12 +75,12 @@
                     <span class="value">{{ $receivable->client->nombre }}</span>
                 </td>
                 <td width="12%">
-                    <span class="label">DUI</span>
-                    <span class="value">{{ $receivable->client->dui ?: '—' }}</span>
+                    <span class="label">{{ $receivable->client->tipo?->isJuridica() ? 'NIT' : 'DUI' }}</span>
+                    <span class="value">{{ $receivable->client->tipo?->isJuridica() ? ($receivable->client->nit ?: '—') : ($receivable->client->dui ?: '—') }}</span>
                 </td>
                 <td width="12%">
-                    <span class="label">NIT</span>
-                    <span class="value">{{ $receivable->client->nit ?: '—' }}</span>
+                    <span class="label">{{ $receivable->client->tipo?->isJuridica() ? 'NRC' : 'Tipo' }}</span>
+                    <span class="value">{{ $receivable->client->tipo?->isJuridica() ? ($receivable->client->nrc ?: '—') : 'Persona natural' }}</span>
                 </td>
                 <td width="14%">
                     <span class="label">Teléfono</span>

@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\ClientType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['nombre', 'dui', 'nit', 'telefono', 'email', 'direccion', 'notas', 'activo'])]
+#[Fillable(['tipo', 'nombre', 'dui', 'nit', 'nrc', 'representante_legal', 'telefono', 'email', 'direccion', 'notas', 'activo'])]
 class Client extends Model
 {
     use HasFactory;
@@ -19,6 +20,7 @@ class Client extends Model
     protected function casts(): array
     {
         return [
+            'tipo' => ClientType::class,
             'activo' => 'boolean',
         ];
     }
@@ -53,7 +55,9 @@ class Client extends Model
         return $query->where(function (Builder $query) use ($term) {
             $query->where('nombre', 'like', "%{$term}%")
                 ->orWhere('dui', 'like', "%{$term}%")
-                ->orWhere('nit', 'like', "%{$term}%");
+                ->orWhere('nit', 'like', "%{$term}%")
+                ->orWhere('nrc', 'like', "%{$term}%")
+                ->orWhere('representante_legal', 'like', "%{$term}%");
         });
     }
 }

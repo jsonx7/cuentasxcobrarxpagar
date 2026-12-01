@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ClientType;
 use App\Enums\PaymentFrequency;
 use App\Enums\ReceivableStatus;
 use App\Enums\UserRole;
@@ -29,6 +30,7 @@ class ClientManagementTest extends TestCase
         $admin = User::factory()->admin()->create();
 
         $response = $this->actingAs($admin)->post(route('clients.store'), [
+            'tipo' => ClientType::Natural->value,
             'nombre' => 'Juan Carlos Pérez',
             'dui' => '012345678',
             'nit' => '0615-123456-123-4',
@@ -41,9 +43,63 @@ class ClientManagementTest extends TestCase
         $client = Client::query()->firstOrFail();
 
         $response->assertRedirect(route('clients.show', $client));
+        $this->assertSame(ClientType::Natural, $client->tipo);
         $this->assertSame('01234567-8', $client->dui);
+        $this->assertNull($client->nit);
         $this->assertTrue($client->activo);
         $this->assertSame('Juan Carlos Pérez', $client->nombre);
+    }
+
+    #[Test]
+    public function a_natural_client_requires_a_dui(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('clients.store'), [
+            'tipo' => ClientType::Natural->value,
+            'nombre' => 'Persona sin DUI',
+        ])->assertSessionHasErrors('dui');
+
+        $this->assertDatabaseCount('clients', 0);
+    }
+
+    #[Test]
+    public function a_juridical_client_requires_nit_nrc_and_legal_representative(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('clients.store'), [
+            'tipo' => ClientType::Juridica->value,
+            'nombre' => 'Empresa Incompleta',
+        ])->assertSessionHasErrors(['nit', 'nrc', 'representante_legal']);
+
+        $this->assertDatabaseCount('clients', 0);
+    }
+
+    #[Test]
+    public function a_juridical_client_is_registered_with_its_fiscal_data_and_without_dui(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('clients.store'), [
+            'tipo' => ClientType::Juridica->value,
+            'nombre' => 'Comercial Pérez, S.A. de C.V.',
+            'dui' => '01234567-8',
+            'nit' => '0614-123456-123-4',
+            'nrc' => '123456-7',
+            'representante_legal' => 'María Fernanda Gómez',
+            'telefono' => '2200-0000',
+            'email' => 'contacto@perez.com',
+            'direccion' => 'San Salvador',
+        ])->assertRedirect();
+
+        $client = Client::query()->firstOrFail();
+
+        $this->assertSame(ClientType::Juridica, $client->tipo);
+        $this->assertNull($client->dui);
+        $this->assertSame('0614-123456-123-4', $client->nit);
+        $this->assertSame('123456-7', $client->nrc);
+        $this->assertSame('María Fernanda Gómez', $client->representante_legal);
     }
 
     #[Test]
@@ -69,19 +125,30 @@ class ClientManagementTest extends TestCase
     public function the_dui_and_nit_must_be_unique(): void
     {
         $admin = User::factory()->admin()->create();
-        $this->createClient(['dui' => '01234567-8', 'nit' => '0615-123456-123-4']);
+        $this->createClient(['tipo' => ClientType::Natural, 'dui' => '01234567-8']);
+        $this->createClient([
+            'tipo' => ClientType::Juridica,
+            'dui' => null,
+            'nit' => '0615-123456-123-4',
+            'nrc' => '123456-7',
+            'representante_legal' => 'Representante Legal',
+        ]);
 
         $this->actingAs($admin)->post(route('clients.store'), [
+            'tipo' => ClientType::Natural->value,
             'nombre' => 'Otro Cliente',
             'dui' => '01234567-8',
         ])->assertSessionHasErrors('dui');
 
         $this->actingAs($admin)->post(route('clients.store'), [
-            'nombre' => 'Otro Cliente',
+            'tipo' => ClientType::Juridica->value,
+            'nombre' => 'Otra Empresa',
             'nit' => '0615-123456-123-4',
+            'nrc' => '765432-1',
+            'representante_legal' => 'Otro Representante',
         ])->assertSessionHasErrors('nit');
 
-        $this->assertDatabaseCount('clients', 1);
+        $this->assertDatabaseCount('clients', 2);
     }
 
     #[Test]
@@ -125,12 +192,26 @@ class ClientManagementTest extends TestCase
         $this->actingAs($user)->delete(route('clients.destroy', $client))->assertForbidden();
     }
 
+    #[Test]
+    public function the_client_form_offers_both_client_types(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->get(route('clients.create'))
+            ->assertOk()
+            ->assertSee('Persona natural')
+            ->assertSee('Persona jurídica')
+            ->assertSee('NRC')
+            ->assertSee('Representante legal');
+    }
+
     /**
      * @param  array<string, mixed>  $attributes
      */
     private function createClient(array $attributes = []): Client
     {
         return Client::create(array_merge([
+            'tipo' => ClientType::Natural,
             'nombre' => 'Cliente de Prueba',
             'dui' => '01234567-8',
             'telefono' => '7000-0000',

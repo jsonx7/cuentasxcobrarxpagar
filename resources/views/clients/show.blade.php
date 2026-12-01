@@ -30,15 +30,21 @@
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="text-xl font-semibold">{{ $client->nombre }}</h2>
+                            <span class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-slate-200 ring-1 ring-inset ring-white/20">
+                                {{ $client->tipo?->label() ?? 'Persona natural' }}
+                            </span>
                             <span class="inline-flex items-center gap-1 rounded-full bg-{{ $client->activo ? 'emerald-400/15 px-2 py-0.5 text-xs font-medium text-emerald-300 ring-1 ring-inset ring-emerald-300/30' : 'slate-400/15 px-2 py-0.5 text-xs font-medium text-slate-300 ring-1 ring-inset ring-slate-400/30' }}">
                                 <span class="h-1.5 w-1.5 rounded-full bg-{{ $client->activo ? 'emerald-400' : 'slate-400' }}"></span>
                                 {{ $client->activo ? 'Activo' : 'Inactivo' }}
                             </span>
                         </div>
                         <p class="mt-1 text-sm text-slate-400">
-                            @if ($client->dui)DUI <span class="font-mono">{{ $client->dui }}</span>@endif
-                            @if ($client->dui && $client->nit) · @endif
-                            @if ($client->nit)NIT <span class="font-mono">{{ $client->nit }}</span>@endif
+                            @if ($client->tipo?->isJuridica())
+                                NIT <span class="font-mono">{{ $client->nit ?: '—' }}</span>
+                                · NRC <span class="font-mono">{{ $client->nrc ?: '—' }}</span>
+                            @else
+                                DUI <span class="font-mono">{{ $client->dui ?: '—' }}</span>
+                            @endif
                         </p>
                     </div>
                 </div>
@@ -87,19 +93,42 @@
                 <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Contacto</h3>
                 <dl class="mt-2 space-y-1.5 text-sm">
                     <div class="flex gap-2">
-                        <dt class="w-24 text-slate-400">Teléfono</dt>
+                        <dt class="w-32 shrink-0 text-slate-400">Tipo</dt>
+                        <dd class="text-slate-700">{{ $client->tipo?->label() ?? 'Persona natural' }}</dd>
+                    </div>
+                    @if ($client->tipo?->isJuridica())
+                        <div class="flex gap-2">
+                            <dt class="w-32 shrink-0 text-slate-400">NIT</dt>
+                            <dd class="font-mono text-slate-700">{{ $client->nit ?: '—' }}</dd>
+                        </div>
+                        <div class="flex gap-2">
+                            <dt class="w-32 shrink-0 text-slate-400">NRC</dt>
+                            <dd class="font-mono text-slate-700">{{ $client->nrc ?: '—' }}</dd>
+                        </div>
+                        <div class="flex gap-2">
+                            <dt class="w-32 shrink-0 text-slate-400">Representante legal</dt>
+                            <dd class="text-slate-700">{{ $client->representante_legal ?: '—' }}</dd>
+                        </div>
+                    @else
+                        <div class="flex gap-2">
+                            <dt class="w-32 shrink-0 text-slate-400">DUI</dt>
+                            <dd class="font-mono text-slate-700">{{ $client->dui ?: '—' }}</dd>
+                        </div>
+                    @endif
+                    <div class="flex gap-2">
+                        <dt class="w-32 shrink-0 text-slate-400">Teléfono</dt>
                         <dd class="text-slate-700">{{ $client->telefono ?: '—' }}</dd>
                     </div>
                     <div class="flex gap-2">
-                        <dt class="w-24 text-slate-400">Correo</dt>
+                        <dt class="w-32 shrink-0 text-slate-400">Correo</dt>
                         <dd class="break-all text-slate-700">{{ $client->email ?: '—' }}</dd>
                     </div>
                     <div class="flex gap-2">
-                        <dt class="w-24 text-slate-400">Dirección</dt>
+                        <dt class="w-32 shrink-0 text-slate-400">Dirección</dt>
                         <dd class="text-slate-700">{{ $client->direccion ?: '—' }}</dd>
                     </div>
                     <div class="flex gap-2">
-                        <dt class="w-24 text-slate-400">Registro</dt>
+                        <dt class="w-32 shrink-0 text-slate-400">Registro</dt>
                         <dd class="text-slate-700">{{ $client->created_at?->format('d/m/Y') ?? '—' }}</dd>
                     </div>
                 </dl>

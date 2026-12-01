@@ -8,7 +8,7 @@ UI, validaciones y mensajes en español. El plan de amortización mensual y la m
 
 ## Funcionalidades
 
-- **Clientes**: nombre, DUI (`00000000-0`), NIT, teléfono, correo, dirección, notas y estado. Se pueden inactivar; no se eliminan si tienen contratos.
+- **Clientes**: dos tipos, persona natural y persona jurídica. La natural exige nombre completo y DUI (`00000000-0`); la jurídica exige nombre o razón social, NIT, NRC y representante legal. Ambas comparten teléfono, correo, dirección, notas y estado. Se pueden inactivar; no se eliminan si tienen contratos.
 - **Cuentas por cobrar (contratos)**:
   - Código `CR-{año}-{0001}` automático; también puedes escribir uno propio (se normaliza a mayúsculas y no puede repetirse).
   - Frecuencias al crear: pago único y mensual. Los vencimientos se anclan al día del primer pago sin desbordamiento de mes.

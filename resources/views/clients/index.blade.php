@@ -33,7 +33,7 @@
                 <label for="q" class="sr-only">Buscar</label>
                 <div class="relative">
                     <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
-                    <input id="q" name="q" type="search" value="{{ $filtros['q'] ?? '' }}" placeholder="Buscar por nombre, DUI o NIT…"
+                    <input id="q" name="q" type="search" value="{{ $filtros['q'] ?? '' }}" placeholder="Buscar por nombre, DUI, NIT o NRC…"
                         class="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder-slate-400 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
                 </div>
             </div>
@@ -71,6 +71,7 @@
                     <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <tr>
                             <th class="px-5 py-3">Cliente</th>
+                            <th class="px-5 py-3">Tipo</th>
                             <th class="px-5 py-3">DUI</th>
                             <th class="px-5 py-3">NIT</th>
                             <th class="px-5 py-3 text-center">Contratos</th>
@@ -96,6 +97,13 @@
                                             <p class="truncate text-xs text-slate-400">{{ $client->email ?: ($client->telefono ?: 'Sin contacto registrado') }}</p>
                                         </div>
                                     </div>
+                                </td>
+                                <td class="px-5 py-4">
+                                    @if ($client->tipo?->isJuridica())
+                                        <span class="inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-600/20">Persona jurídica</span>
+                                    @else
+                                        <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700 ring-1 ring-inset ring-sky-600/20">Persona natural</span>
+                                    @endif
                                 </td>
                                 <td class="px-5 py-4 font-mono text-xs text-slate-500">{{ $client->dui ?: '—' }}</td>
                                 <td class="px-5 py-4 font-mono text-xs text-slate-500">{{ $client->nit ?: '—' }}</td>
