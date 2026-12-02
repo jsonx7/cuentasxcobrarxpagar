@@ -8,6 +8,7 @@ use App\Enums\ReceivableModality;
 use App\Enums\ReceivableStatus;
 use App\Http\Requests\StoreReceivableRequest;
 use App\Models\Client;
+use App\Models\Installment;
 use App\Models\Payment;
 use App\Models\Receivable;
 use App\Services\MoraService;
@@ -17,6 +18,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class ReceivableController extends Controller
@@ -55,6 +58,42 @@ class ReceivableController extends Controller
             'frecuencias' => PaymentFrequency::options(),
             'estados' => ReceivableStatus::options(),
         ]);
+    }
+
+    public function upcoming(Request $request): View
+    {
+        $data = $this->upcomingData($request);
+
+        $perPage = 15;
+        $pagina = max((int) $request->integer('page', 1), 1);
+        $cuotas = new LengthAwarePaginator(
+            $data['cuotas']->forPage($pagina, $perPage)->values(),
+            $data['cuotas']->count(),
+            $perPage,
+            $pagina,
+            ['path' => $request->url(), 'query' => $request->query()],
+        );
+
+        return view('receivables.upcoming', [
+            ...$data,
+            'cuotas' => $cuotas,
+            'filtros' => $request->only(['q', 'client', 'desde', 'hasta']),
+            'clients' => Client::query()->orderBy('nombre')->get(['id', 'nombre']),
+        ]);
+    }
+
+    public function upcomingPdf(Request $request): Response
+    {
+        $data = $this->upcomingData($request);
+
+        $pdf = Pdf::loadView('pdf.receivable-upcoming', [
+            ...$data,
+            'filtros' => $request->only(['q', 'client', 'desde', 'hasta']),
+        ])
+            ->setPaper('letter', 'landscape')
+            ->setOption('defaultFont', 'DejaVu Sans');
+
+        return $pdf->download('proximos-vencimientos-'.now()->format('Y-m-d').'.pdf');
     }
 
     public function create(): View
@@ -169,6 +208,57 @@ class ReceivableController extends Controller
         return redirect()
             ->route('receivables.index')
             ->with('success', 'Contrato eliminado definitivamente.');
+    }
+
+    /**
+     * Cuotas pendientes con vencimiento desde hoy en contratos activos.
+     *
+     * @return array{cuotas: Collection<int, Installment>, totales: array<string, mixed>}
+     */
+    private function upcomingData(Request $request): array
+    {
+        $filtros = $request->only(['q', 'client', 'desde', 'hasta']);
+        $hoy = today();
+
+        $cuotas = Installment::query()
+            ->pending()
+            ->with(['receivable.client'])
+            ->whereDate('fecha_vencimiento', '>=', $hoy->toDateString())
+            ->when($filtros['desde'] ?? null, fn (Builder $query, $desde) => $query->whereDate('fecha_vencimiento', '>=', $desde))
+            ->when($filtros['hasta'] ?? null, fn (Builder $query, $hasta) => $query->whereDate('fecha_vencimiento', '<=', $hasta))
+            ->whereHas('receivable', function (Builder $query) use ($filtros) {
+                $query->where('estado', ReceivableStatus::Activo->value)
+                    ->search($filtros['q'] ?? null)
+                    ->when($filtros['client'] ?? null, fn (Builder $q, $client) => $q->where('client_id', $client));
+            })
+            ->orderBy('fecha_vencimiento')
+            ->orderBy('receivable_id')
+            ->orderBy('numero')
+            ->get();
+
+        $cuotas->each(function (Installment $cuota) use ($hoy) {
+            $cuota->setAttribute(
+                'dias_para_vencer',
+                $cuota->fecha_vencimiento->isToday()
+                    ? 0
+                    : (int) round($hoy->copy()->startOfDay()->diffInDays($cuota->fecha_vencimiento->copy()->startOfDay(), true))
+            );
+        });
+
+        return [
+            'cuotas' => $cuotas,
+            'totales' => [
+                'cantidad' => $cuotas->count(),
+                'contratos' => $cuotas->pluck('receivable_id')->unique()->count(),
+                'monto' => round($cuotas->sum(fn (Installment $cuota) => (float) $cuota->monto), 2),
+                'pagado' => round($cuotas->sum(fn (Installment $cuota) => (float) $cuota->monto_pagado), 2),
+                'saldo' => round($cuotas->sum(fn (Installment $cuota) => $cuota->saldo), 2),
+                'proximos30' => $cuotas
+                    ->filter(fn (Installment $cuota) => $cuota->fecha_vencimiento->lte($hoy->copy()->addDays(30)))
+                    ->count(),
+                'primera' => $cuotas->first()?->fecha_vencimiento,
+            ],
+        ];
     }
 
     private function filteredQuery(Request $request): Builder

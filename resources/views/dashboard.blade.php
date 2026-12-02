@@ -71,7 +71,10 @@
                     <h2 class="text-sm font-semibold text-slate-800">Próximos vencimientos y pendientes</h2>
                     <p class="text-xs text-slate-500">Ordenadas por fecha de vencimiento.</p>
                 </div>
-                <a href="{{ route('reports.overdue') }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Ver vencidas</a>
+                <div class="flex items-center gap-3">
+                    <a href="{{ route('receivables.upcoming') }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Ver todos</a>
+                    <a href="{{ route('reports.overdue') }}" class="text-xs font-medium text-rose-600 hover:text-rose-700">Ver vencidas</a>
+                </div>
             </div>
 
             @if ($proximasCuotas->isEmpty())

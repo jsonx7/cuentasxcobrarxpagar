@@ -197,6 +197,43 @@ class ReceivableManagementTest extends TestCase
     }
 
     #[Test]
+    public function the_upcoming_receivables_view_lists_future_installments_and_exports_a_pdf(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $cliente = $this->createClient();
+        $receivable = $this->createReceivable($cliente);
+
+        $proxima = Installment::create([
+            'receivable_id' => $receivable->id,
+            'numero' => 1,
+            'fecha_vencimiento' => now()->addDays(10)->toDateString(),
+            'monto' => 100,
+            'capital' => 100,
+            'saldo_pendiente' => 100,
+        ]);
+        $vencida = Installment::create([
+            'receivable_id' => $receivable->id,
+            'numero' => 2,
+            'fecha_vencimiento' => now()->subDays(3)->toDateString(),
+            'monto' => 100,
+            'capital' => 100,
+            'saldo_pendiente' => 100,
+        ]);
+
+        $this->actingAs($admin)->get(route('receivables.upcoming'))
+            ->assertOk()
+            ->assertSee('Próximos vencimientos y pendientes')
+            ->assertSee($receivable->codigo)
+            ->assertSee($cliente->nombre)
+            ->assertSee($proxima->fecha_vencimiento->format('d/m/Y'))
+            ->assertDontSee($vencida->fecha_vencimiento->format('d/m/Y'));
+
+        $this->actingAs($admin)->get(route('receivables.upcoming.pdf', ['q' => $receivable->codigo]))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
+
+    #[Test]
     public function the_receivable_detail_no_longer_offers_materials(): void
     {
         $admin = User::factory()->admin()->create();

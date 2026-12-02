@@ -56,6 +56,10 @@ Route::middleware('auth')->group(function () {
     Route::get('cuentas-por-cobrar/{receivable}/pdf', [ReceivableController::class, 'pdf'])
         ->name('receivables.pdf')
         ->whereNumber('receivable');
+    Route::get('cuentas-por-cobrar/proximos', [ReceivableController::class, 'upcoming'])
+        ->name('receivables.upcoming');
+    Route::get('cuentas-por-cobrar/proximos/pdf', [ReceivableController::class, 'upcomingPdf'])
+        ->name('receivables.upcoming.pdf');
     Route::get('cuentas-por-cobrar/{receivable}/estado/pdf', [ReceivableController::class, 'estadoPdf'])
         ->name('receivables.estado.pdf')
         ->whereNumber('receivable');
