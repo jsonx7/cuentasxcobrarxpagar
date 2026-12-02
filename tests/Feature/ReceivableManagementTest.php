@@ -275,7 +275,12 @@ class ReceivableManagementTest extends TestCase
             ->assertSee('Pagos irregulares')
             ->assertSee('Sin intereses ordinarios')
             ->assertDontSee('Plan de pagos')
+            ->assertDontSee('Contrato en PDF')
+            ->assertDontSee('Plan en PDF')
             ->assertDontSee('Cobrar esta cuota');
+
+        $this->actingAs($admin)->get(route('receivables.pdf', $receivable))
+            ->assertNotFound();
     }
 
     #[Test]

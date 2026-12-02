@@ -110,13 +110,19 @@ class ReceivableController extends Controller
 
     public function pdf(Receivable $receivable): Response
     {
+        abort_if(
+            $receivable->isIrregular(),
+            404,
+            'Las cuentas con pagos irregulares no generan un plan de pagos en PDF.'
+        );
+
         $receivable->load(['client', 'creator', 'installments']);
 
         $pdf = Pdf::loadView('pdf.receivable', ['receivable' => $receivable])
             ->setPaper('letter')
             ->setOption('defaultFont', 'DejaVu Sans');
 
-        return $pdf->download(($receivable->isIrregular() ? 'contrato-' : 'plan-pagos-').$receivable->codigo.'.pdf');
+        return $pdf->download('plan-pagos-'.$receivable->codigo.'.pdf');
     }
 
     public function estadoPdf(Receivable $receivable, MoraService $mora): Response

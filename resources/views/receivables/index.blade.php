@@ -113,7 +113,9 @@
                                 <td class="px-5 py-3">
                                     <div class="flex items-center justify-end gap-3 text-xs font-medium">
                                         <a href="{{ route('receivables.show', $receivable) }}" class="text-indigo-600 hover:text-indigo-700">Ver</a>
-                                        <a href="{{ route('receivables.pdf', $receivable) }}" class="text-slate-500 hover:text-slate-700">PDF</a>
+                                        @if (! $receivable->isIrregular())
+                                            <a href="{{ route('receivables.pdf', $receivable) }}" class="text-slate-500 hover:text-slate-700">PDF</a>
+                                        @endif
                                         @if ($user?->canWrite() && ! $receivable->isCancelado())
                                             <form method="POST" action="{{ route('receivables.cancel', $receivable) }}" onsubmit="return confirm('¿Cancelar este contrato?')">
                                                 @csrf
