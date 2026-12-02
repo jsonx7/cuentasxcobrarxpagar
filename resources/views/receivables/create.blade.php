@@ -134,11 +134,14 @@
 
                             <div>
                                 <label for="plazo" class="block text-sm font-medium text-slate-700">
-                                    Plazo en meses <span class="text-rose-500" x-show="!isSingle">*</span>
+                                    <span x-show="!isIrregular">Cuotas</span>
+                                    <span x-show="isIrregular" x-cloak>Plazo en meses</span>
+                                    <span class="text-rose-500" x-show="!isSingle">*</span>
                                 </label>
                                 <input id="plazo" name="plazo" type="number" min="1" max="520" x-model="plazo" x-bind:disabled="isSingle" x-bind:readonly="isSingle"
                                     class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500">
-                                <p class="mt-1 text-xs text-slate-400" x-show="isSingle">Con pago único el plazo siempre es 1 mes.</p>
+                                <p class="mt-1 text-xs text-slate-400" x-show="!isIrregular && !isSingle">Número de cuotas mensuales del plan.</p>
+                                <p class="mt-1 text-xs text-slate-400" x-show="isSingle">Con pago único el plan tiene una sola cuota.</p>
                                 <p class="mt-1 text-xs text-slate-400" x-show="isIrregular" x-cloak>Plazo referencial en meses; el vencimiento se indica aparte.</p>
                                 <x-input-error name="plazo" />
                             </div>
@@ -266,8 +269,8 @@
                                 <dd class="font-semibold text-slate-900" x-text="money(summary.total)"></dd>
                             </div>
                             <div class="flex items-center justify-between px-5 py-3">
-                                <dt class="text-slate-500">Plazo</dt>
-                                <dd class="font-medium text-slate-800"><span x-text="summary.plazo"></span> cuota(s)</dd>
+                                <dt class="text-slate-500">Cuotas</dt>
+                                <dd class="font-medium text-slate-800"><span x-text="summary.plazo"></span></dd>
                             </div>
                             <div class="flex items-center justify-between px-5 py-3">
                                 <dt class="text-slate-500">Tasa aplicada</dt>
