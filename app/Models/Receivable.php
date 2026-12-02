@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\InstallmentStatus;
 use App\Enums\PaymentFrequency;
+use App\Enums\ReceivableModality;
 use App\Enums\ReceivableStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,9 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
-    'codigo', 'client_id', 'monto', 'tasa_interes_anual', 'plazo', 'frecuencia',
-    'fecha_desembolso', 'fecha_primer_pago', 'cuota', 'interes_total', 'total_a_pagar',
-    'tasa_mora_mensual', 'estado', 'observaciones', 'created_by',
+    'codigo', 'client_id', 'monto', 'tasa_interes_anual', 'plazo', 'frecuencia', 'modalidad',
+    'fecha_desembolso', 'fecha_primer_pago', 'fecha_vencimiento', 'cuota', 'interes_total',
+    'total_a_pagar', 'tasa_mora_mensual', 'estado', 'observaciones', 'created_by',
 ])]
 class Receivable extends Model
 {
@@ -31,8 +32,10 @@ class Receivable extends Model
             'tasa_interes_anual' => 'decimal:2',
             'plazo' => 'integer',
             'frecuencia' => PaymentFrequency::class,
+            'modalidad' => ReceivableModality::class,
             'fecha_desembolso' => 'date',
             'fecha_primer_pago' => 'date',
+            'fecha_vencimiento' => 'date',
             'cuota' => 'decimal:2',
             'interes_total' => 'decimal:2',
             'total_a_pagar' => 'decimal:2',
@@ -74,6 +77,16 @@ class Receivable extends Model
     public function isCancelado(): bool
     {
         return $this->estado === ReceivableStatus::Cancelado;
+    }
+
+    public function isIrregular(): bool
+    {
+        return $this->modalidad === ReceivableModality::Irregular;
+    }
+
+    public function isPlan(): bool
+    {
+        return ! $this->isIrregular();
     }
 
     public function getTotalPagadoAttribute(): float

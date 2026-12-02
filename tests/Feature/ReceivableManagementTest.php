@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\PaymentFrequency;
 use App\Enums\PaymentMethod;
+use App\Enums\ReceivableModality;
 use App\Enums\ReceivableStatus;
 use App\Enums\UserRole;
 use App\Models\Client;
@@ -232,6 +233,65 @@ class ReceivableManagementTest extends TestCase
         $this->actingAs($user)->post(route('receivables.store'), [])->assertForbidden();
         $this->actingAs($user)->post(route('receivables.cancel', $receivable))->assertForbidden();
         $this->actingAs($user)->delete(route('receivables.destroy', $receivable))->assertForbidden();
+    }
+
+    #[Test]
+    public function an_irregular_receivable_is_created_without_a_visible_schedule(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $client = $this->createClient();
+
+        $response = $this->actingAs($admin)->post(route('receivables.store'), [
+            'client_id' => $client->id,
+            'modalidad' => ReceivableModality::Irregular->value,
+            'monto' => 1000,
+            'tasa_mora_mensual' => 7.5,
+            'plazo' => 6,
+            'fecha_desembolso' => '2026-01-01',
+            'fecha_vencimiento' => '2026-07-01',
+            'observaciones' => 'Cuenta con pagos irregulares',
+        ]);
+
+        $receivable = Receivable::query()->firstOrFail();
+
+        $response->assertRedirect(route('receivables.show', $receivable));
+        $this->assertSame(ReceivableModality::Irregular, $receivable->modalidad);
+        $this->assertSame(PaymentFrequency::Unico, $receivable->frecuencia);
+        $this->assertSame(6, $receivable->plazo);
+        $this->assertEqualsWithDelta(0, (float) $receivable->cuota, 0.001);
+        $this->assertEqualsWithDelta(0, (float) $receivable->interes_total, 0.001);
+        $this->assertEqualsWithDelta(1000, (float) $receivable->total_a_pagar, 0.001);
+        $this->assertEqualsWithDelta(7.5, (float) $receivable->tasa_mora_mensual, 0.001);
+        $this->assertSame('2026-07-01', $receivable->fecha_vencimiento->toDateString());
+        $this->assertCount(1, $receivable->installments);
+
+        $cuota = $receivable->installments->first();
+        $this->assertSame('2026-07-01', $cuota->fecha_vencimiento->toDateString());
+        $this->assertEqualsWithDelta(1000, (float) $cuota->monto, 0.001);
+        $this->assertEqualsWithDelta(1000, (float) $cuota->capital, 0.001);
+
+        $this->actingAs($admin)->get(route('receivables.show', $receivable))
+            ->assertOk()
+            ->assertSee('Pagos irregulares')
+            ->assertSee('Sin intereses ordinarios')
+            ->assertDontSee('Plan de pagos')
+            ->assertDontSee('Cobrar esta cuota');
+    }
+
+    #[Test]
+    public function an_irregular_receivable_requires_a_due_date_and_a_term(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $client = $this->createClient();
+
+        $this->actingAs($admin)->post(route('receivables.store'), [
+            'client_id' => $client->id,
+            'modalidad' => ReceivableModality::Irregular->value,
+            'monto' => 1000,
+            'fecha_desembolso' => '2026-01-01',
+        ])->assertSessionHasErrors(['fecha_vencimiento', 'plazo']);
+
+        $this->assertDatabaseCount('receivables', 0);
     }
 
     /**

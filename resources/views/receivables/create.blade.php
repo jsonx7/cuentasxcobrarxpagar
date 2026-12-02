@@ -2,7 +2,7 @@
 
 @section('title', 'Nuevo contrato por cobrar')
 @section('heading', 'Nuevo contrato por cobrar')
-@section('subheading', 'Define el cliente, el monto y el plazo en meses para generar el plan de pagos.')
+@section('subheading', 'Define el cliente, el monto y la modalidad del contrato.')
 
 @section('content')
     @php
@@ -33,8 +33,10 @@
                 'tasaMora' => $tasaMoraInicial,
                 'plazo' => old('plazo', 30),
                 'frecuencia' => old('frecuencia', $frecuenciaDefault?->value ?? 'mensual'),
+                'modalidad' => old('modalidad', $modalidadDefault?->value ?? 'plan'),
                 'fechaDesembolso' => old('fecha_desembolso', $fechaDesembolso),
                 'fechaPrimerPago' => old('fecha_primer_pago', $fechaPrimerPago),
+                'fechaVencimiento' => old('fecha_vencimiento', $fechaVencimiento),
                 'clienteId' => $clienteInicial,
             ]))"
         >
@@ -45,7 +47,8 @@
                     <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
                         <div class="border-b border-slate-100 px-5 py-4">
                             <h2 class="text-sm font-semibold text-slate-800">Datos del contrato</h2>
-                            <p class="text-xs text-slate-500">El interés se calcula por mes: saldo × tasa anual ÷ 12.</p>
+                            <p class="text-xs text-slate-500" x-show="!isIrregular">El interés se calcula por mes: saldo × tasa anual ÷ 12.</p>
+                            <p class="text-xs text-amber-600" x-show="isIrregular" x-cloak>Sin intereses ordinarios: solo el monto del contrato y la mora al vencer.</p>
                         </div>
 
                         <div class="grid gap-5 p-5 sm:grid-cols-2">
@@ -59,6 +62,19 @@
                                     @endforeach
                                 </select>
                                 <x-input-error name="client_id" />
+                            </div>
+
+                            <div class="sm:col-span-2">
+                                <label for="modalidad" class="block text-sm font-medium text-slate-700">Modalidad <span class="text-rose-500">*</span></label>
+                                <select id="modalidad" name="modalidad" x-model="modalidad" required
+                                    class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                                    @foreach (\App\Enums\ReceivableModality::options() as $value => $label)
+                                        <option value="{{ $value }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                                <p class="mt-1 text-xs text-slate-400" x-show="!isIrregular">Se genera un plan de cuotas con vencimientos mensuales.</p>
+                                <p class="mt-1 text-xs text-amber-600" x-show="isIrregular" x-cloak>Sin plan de cuotas: solo abonos. La mora se calcula al vencer el plazo.</p>
+                                <x-input-error name="modalidad" />
                             </div>
 
                             <div class="sm:col-span-2">
@@ -81,11 +97,11 @@
                                 <x-input-error name="monto" />
                             </div>
 
-                            <div>
+                            <div x-show="!isIrregular">
                                 <label for="tasa_interes_anual" class="block text-sm font-medium text-slate-700">Tasa de interés anual <span class="text-rose-500">*</span></label>
                                 <div class="relative mt-1.5">
-                                    <input id="tasa_interes_anual" name="tasa_interes_anual" type="number" step="0.01" min="0" max="100" x-model="tasa" required
-                                        class="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-8 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                                    <input id="tasa_interes_anual" name="tasa_interes_anual" type="number" step="0.01" min="0" max="100" x-model="tasa" x-bind:required="!isIrregular" x-bind:disabled="isIrregular"
+                                        class="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-8 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-100">
                                     <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-sm font-medium text-slate-400">%</span>
                                 </div>
                                 <x-input-error name="tasa_interes_anual" />
@@ -104,10 +120,10 @@
                                 <x-input-error name="tasa_mora_mensual" />
                             </div>
 
-                            <div>
+                            <div x-show="!isIrregular">
                                 <label for="frecuencia" class="block text-sm font-medium text-slate-700">Frecuencia de pago <span class="text-rose-500">*</span></label>
-                                <select id="frecuencia" name="frecuencia" x-model="frecuencia" required
-                                    class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                                <select id="frecuencia" name="frecuencia" x-model="frecuencia" x-bind:required="!isIrregular" x-bind:disabled="isIrregular"
+                                    class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-100">
                                     @foreach ($frecuencias ?? \App\Enums\PaymentFrequency::createOptions() as $value => $label)
                                         <option value="{{ $value }}">{{ $label }}</option>
                                     @endforeach
@@ -123,6 +139,7 @@
                                 <input id="plazo" name="plazo" type="number" min="1" max="520" x-model="plazo" x-bind:disabled="isSingle" x-bind:readonly="isSingle"
                                     class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500">
                                 <p class="mt-1 text-xs text-slate-400" x-show="isSingle">Con pago único el plazo siempre es 1 mes.</p>
+                                <p class="mt-1 text-xs text-slate-400" x-show="isIrregular" x-cloak>Plazo referencial en meses; el vencimiento se indica aparte.</p>
                                 <x-input-error name="plazo" />
                             </div>
 
@@ -133,12 +150,20 @@
                                 <x-input-error name="fecha_desembolso" />
                             </div>
 
-                            <div>
+                            <div x-show="!isIrregular">
                                 <label for="fecha_primer_pago" class="block text-sm font-medium text-slate-700">Primera fecha de pago <span class="text-rose-500">*</span></label>
-                                <input id="fecha_primer_pago" name="fecha_primer_pago" type="date" x-model="fechaPrimerPago" required
-                                    class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
+                                <input id="fecha_primer_pago" name="fecha_primer_pago" type="date" x-model="fechaPrimerPago" x-bind:required="!isIrregular" x-bind:disabled="isIrregular"
+                                    class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-100">
                                 <p class="mt-1 text-xs text-slate-400">Se sugiere automáticamente un mes después del desembolso.</p>
                                 <x-input-error name="fecha_primer_pago" />
+                            </div>
+
+                            <div x-show="isIrregular" x-cloak>
+                                <label for="fecha_vencimiento" class="block text-sm font-medium text-slate-700">Fecha de vencimiento del plazo <span class="text-rose-500">*</span></label>
+                                <input id="fecha_vencimiento" name="fecha_vencimiento" type="date" x-model="fechaVencimiento" x-bind:required="isIrregular" x-bind:disabled="!isIrregular"
+                                    class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-100">
+                                <p class="mt-1 text-xs text-slate-400">A partir de esta fecha se calcula la mora sobre el saldo pendiente.</p>
+                                <x-input-error name="fecha_vencimiento" />
                             </div>
 
                             <div class="sm:col-span-2">
@@ -151,7 +176,32 @@
                         </div>
                     </section>
 
-                    <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <section x-show="isIrregular" x-cloak class="rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
+                        <h2 class="text-sm font-semibold text-amber-900">Cuenta con pagos irregulares</h2>
+                        <p class="mt-1 text-xs leading-relaxed text-amber-800">
+                            No se genera un plan de cuotas. El cliente puede abonar cuando lo desee; la mora se calcula únicamente después de la fecha de vencimiento con la fórmula del Excel y la tasa mensual indicada.
+                        </p>
+                        <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                            <div class="rounded-xl bg-white/70 px-4 py-3">
+                                <dt class="text-xs font-medium uppercase tracking-wide text-amber-700">Monto a pagar</dt>
+                                <dd class="mt-1 font-semibold text-slate-900" x-text="money(monto)"></dd>
+                            </div>
+                            <div class="rounded-xl bg-white/70 px-4 py-3">
+                                <dt class="text-xs font-medium uppercase tracking-wide text-amber-700">Vencimiento</dt>
+                                <dd class="mt-1 font-semibold text-slate-900" x-text="fechaVencimiento ? formatDate(fechaVencimiento) : '—'"></dd>
+                            </div>
+                            <div class="rounded-xl bg-white/70 px-4 py-3">
+                                <dt class="text-xs font-medium uppercase tracking-wide text-amber-700">Plazo referencial</dt>
+                                <dd class="mt-1 font-semibold text-slate-900"><span x-text="plazo"></span> mes(es)</dd>
+                            </div>
+                            <div class="rounded-xl bg-white/70 px-4 py-3">
+                                <dt class="text-xs font-medium uppercase tracking-wide text-amber-700">Mora mensual</dt>
+                                <dd class="mt-1 font-semibold text-slate-900"><span x-text="number(tasaMora)"></span>%</dd>
+                            </div>
+                        </dl>
+                    </section>
+
+                    <section x-show="!isIrregular" class="rounded-2xl border border-slate-200 bg-white shadow-sm">
                         <div class="flex flex-col gap-2 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                             <div>
                                 <h2 class="text-sm font-semibold text-slate-800">Vista previa del plan de pagos</h2>
@@ -198,7 +248,7 @@
                 </div>
 
                 <div class="space-y-6">
-                    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <section x-show="!isIrregular" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                         <div class="bg-gradient-to-br from-indigo-600 to-violet-700 px-5 py-4 text-white">
                             <p class="text-xs font-medium uppercase tracking-wide text-indigo-200">Cuota estimada</p>
                             <p class="mt-1 text-2xl font-semibold" x-text="money(summary.cuota)"></p>
@@ -230,14 +280,42 @@
                         </dl>
                     </section>
 
+                    <section x-show="isIrregular" x-cloak class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                        <div class="bg-gradient-to-br from-amber-500 to-orange-600 px-5 py-4 text-white">
+                            <p class="text-xs font-medium uppercase tracking-wide text-amber-100">Monto a pagar</p>
+                            <p class="mt-1 text-2xl font-semibold" x-text="money(monto)"></p>
+                            <p class="mt-1 text-xs text-amber-100">Sin intereses ordinarios</p>
+                        </div>
+                        <dl class="divide-y divide-slate-100 text-sm">
+                            <div class="flex items-center justify-between px-5 py-3">
+                                <dt class="text-slate-500">Vencimiento</dt>
+                                <dd class="font-medium text-slate-800" x-text="fechaVencimiento ? formatDate(fechaVencimiento) : '—'"></dd>
+                            </div>
+                            <div class="flex items-center justify-between px-5 py-3">
+                                <dt class="text-slate-500">Plazo referencial</dt>
+                                <dd class="font-medium text-slate-800"><span x-text="plazo"></span> mes(es)</dd>
+                            </div>
+                            <div class="flex items-center justify-between px-5 py-3">
+                                <dt class="text-slate-500">Mora mensual</dt>
+                                <dd class="font-medium text-slate-800"><span x-text="number(tasaMora)"></span>%</dd>
+                            </div>
+                        </dl>
+                    </section>
+
                     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <h2 class="text-sm font-semibold text-slate-800">Cómo se calcula</h2>
-                        <ul class="mt-3 space-y-2 text-xs leading-relaxed text-slate-500">
+                        <ul x-show="!isIrregular" class="mt-3 space-y-2 text-xs leading-relaxed text-slate-500">
                             <li class="flex gap-2"><span class="mt-0.5 text-indigo-500">•</span> La cuota se obtiene con PMT usando la tasa mensual (tasa anual ÷ 12).</li>
                             <li class="flex gap-2"><span class="mt-0.5 text-indigo-500">•</span> El interés de cada cuota es el saldo pendiente × tasa anual ÷ 12.</li>
                             <li class="flex gap-2"><span class="mt-0.5 text-indigo-500">•</span> Los vencimientos son mensuales y conservan el día del primer pago.</li>
                             <li class="flex gap-2"><span class="mt-0.5 text-indigo-500">•</span> La última cuota ajusta el saldo restante para cerrar el contrato.</li>
                             <li class="flex gap-2"><span class="mt-0.5 text-indigo-500">•</span> La mora se calcula aparte sobre el capital vencido, a 30 días por mes, y puede pagarse aunque se salde el préstamo.</li>
+                        </ul>
+                        <ul x-show="isIrregular" x-cloak class="mt-3 space-y-2 text-xs leading-relaxed text-slate-500">
+                            <li class="flex gap-2"><span class="mt-0.5 text-amber-500">•</span> No hay plan de cuotas ni intereses ordinarios: el total a pagar es el monto del contrato.</li>
+                            <li class="flex gap-2"><span class="mt-0.5 text-amber-500">•</span> El cliente abona el monto que desee; cada abono reduce el saldo pendiente.</li>
+                            <li class="flex gap-2"><span class="mt-0.5 text-amber-500">•</span> La mora inicia el día siguiente al vencimiento: saldo × tasa mensual ÷ 30 × días de atraso.</li>
+                            <li class="flex gap-2"><span class="mt-0.5 text-amber-500">•</span> La mora no se capitaliza: se paga aparte, incluso si el saldo ya está cubierto.</li>
                         </ul>
                     </section>
 

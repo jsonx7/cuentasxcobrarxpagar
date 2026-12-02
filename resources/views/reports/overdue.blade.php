@@ -43,7 +43,7 @@
                     <tr>
                         <th class="px-5 py-3">Contrato</th>
                         <th class="px-5 py-3">Cliente</th>
-                        <th class="px-5 py-3 text-center">Cuota</th>
+                        <th class="px-5 py-3 text-center">Cuota / Venc.</th>
                         <th class="px-5 py-3">Vencimiento</th>
                         <th class="px-5 py-3 text-center">Días</th>
                         <th class="px-5 py-3 text-right">Monto</th>
@@ -60,7 +60,7 @@
                                 <a href="{{ route('receivables.show', $cuota->receivable) }}" class="font-medium text-indigo-600 hover:text-indigo-700">{{ $cuota->receivable->codigo }}</a>
                             </td>
                             <td class="px-5 py-3 text-slate-800">{{ $cuota->receivable->client->nombre }}</td>
-                            <td class="px-5 py-3 text-center text-slate-600">{{ $cuota->numero }}</td>
+                            <td class="px-5 py-3 text-center text-slate-600">{{ $cuota->receivable->isIrregular() ? 'Plazo' : $cuota->numero }}</td>
                             <td class="px-5 py-3 text-slate-600">{{ $cuota->fecha_vencimiento?->format('d/m/Y') }}</td>
                             <td class="px-5 py-3 text-center text-slate-600">{{ $cuota->dias_atraso }}</td>
                             <td class="px-5 py-3 text-right text-slate-700"><x-money :value="$cuota->monto" /></td>

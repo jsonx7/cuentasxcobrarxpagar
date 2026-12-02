@@ -53,17 +53,38 @@ document.addEventListener('alpine:init', () => {
         tasaMora: config.tasaMora ?? 5,
         plazo: config.plazo ?? 30,
         frecuencia: config.frecuencia ?? 'mensual',
+        modalidad: config.modalidad ?? 'plan',
         fechaDesembolso: config.fechaDesembolso ?? '',
         fechaPrimerPago: config.fechaPrimerPago ?? '',
+        fechaVencimiento: config.fechaVencimiento ?? '',
         clienteId: config.clienteId ?? '',
         errors: config.errors ?? {},
 
         init() {
+            if (this.isIrregular) {
+                this.frecuencia = 'unico';
+                this.tasa = 0;
+            }
+
             this.$watch('monto', () => this.syncPreview());
             this.$watch('tasa', () => this.syncPreview());
             this.$watch('plazo', () => this.syncPreview());
+            this.$watch('modalidad', (value) => {
+                if (value === 'irregular') {
+                    this.frecuencia = 'unico';
+                    this.tasa = 0;
+                } else {
+                    this.tasa = config.tasa ?? 8;
+
+                    if (this.frecuencia === 'unico') {
+                        this.frecuencia = 'mensual';
+                    }
+                }
+
+                this.syncPreview();
+            });
             this.$watch('frecuencia', (value) => {
-                if (value === 'unico') {
+                if (value === 'unico' && !this.isIrregular) {
                     this.plazo = 1;
                 }
                 this.updateFirstPayment();
@@ -78,11 +99,19 @@ document.addEventListener('alpine:init', () => {
             this.syncPreview();
         },
 
+        get isIrregular() {
+            return this.modalidad === 'irregular';
+        },
+
         get isSingle() {
-            return this.frecuencia === 'unico';
+            return !this.isIrregular && this.frecuencia === 'unico';
         },
 
         get schedule() {
+            if (this.isIrregular) {
+                return [];
+            }
+
             const monto = Number(this.monto) || 0;
             const tasa = Number(this.tasa) || 0;
             const plazo = this.isSingle ? 1 : Math.max(1, parseInt(this.plazo, 10) || 1);
@@ -143,6 +172,15 @@ document.addEventListener('alpine:init', () => {
         },
 
         get summary() {
+            if (this.isIrregular) {
+                return {
+                    cuota: 0,
+                    interes: 0,
+                    total: round2(Number(this.monto) || 0),
+                    plazo: Math.max(1, parseInt(this.plazo, 10) || 0),
+                };
+            }
+
             const rows = this.schedule;
 
             if (!rows.length) {
@@ -161,6 +199,10 @@ document.addEventListener('alpine:init', () => {
         },
 
         updateFirstPayment() {
+            if (this.isIrregular) {
+                return;
+            }
+
             const desembolso = parseDate(this.fechaDesembolso);
 
             if (!desembolso) {

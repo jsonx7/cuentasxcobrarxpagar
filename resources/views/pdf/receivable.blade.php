@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="utf-8">
-    <title>Plan de pagos {{ $receivable->codigo }}</title>
+    <title>{{ $receivable->isIrregular() ? 'Contrato' : 'Plan de pagos' }} {{ $receivable->codigo }}</title>
     <style>
         * { box-sizing: border-box; }
         body { font-family: 'DejaVu Sans', sans-serif; font-size: 10px; color: #1e293b; margin: 0; }
@@ -52,7 +52,7 @@
             <tr>
                 <td>
                     <span class="brand">CR</span>
-                    <h1 style="margin-top: 8px;">Plan de pagos</h1>
+                    <h1 style="margin-top: 8px;">{{ $receivable->isIrregular() ? 'Contrato de pagos irregulares' : 'Plan de pagos' }}</h1>
                     <p class="muted">{{ config('app.name') }}</p>
                 </td>
                 <td class="code">
@@ -94,8 +94,14 @@
                 <span class="amount">${{ number_format((float) $receivable->monto, 2) }}</span>
             </td>
             <td>
-                <span class="title">Cuota</span>
-                <span class="amount">${{ number_format((float) $receivable->cuota, 2) }}</span>
+                <span class="title">{{ $receivable->isIrregular() ? 'Vencimiento' : 'Cuota' }}</span>
+                <span class="amount">
+                    @if ($receivable->isIrregular())
+                        {{ ($receivable->fecha_vencimiento ?? $receivable->fecha_primer_pago)?->format('d/m/Y') }}
+                    @else
+                        ${{ number_format((float) $receivable->cuota, 2) }}
+                    @endif
+                </span>
             </td>
             <td>
                 <span class="title">Total a pagar</span>
@@ -116,56 +122,79 @@
                 <span class="value">{{ $receivable->fecha_primer_pago?->format('d/m/Y') }}</span>
             </td>
             <td>
-                <span class="title">Plazo / frecuencia</span>
-                <span class="value">{{ $receivable->plazo }} cuota(s) · {{ $receivable->frecuencia->shortLabel() }}</span>
+                <span class="title">{{ $receivable->isIrregular() ? 'Plazo referencial' : 'Plazo / frecuencia' }}</span>
+                <span class="value">
+                    @if ($receivable->isIrregular())
+                        {{ $receivable->plazo }} mes(es) · Pagos irregulares
+                    @else
+                        {{ $receivable->plazo }} cuota(s) · {{ $receivable->frecuencia->shortLabel() }}
+                    @endif
+                </span>
             </td>
             <td>
-                <span class="title">Tasa anual</span>
-                <span class="value">{{ number_format((float) $receivable->tasa_interes_anual, 2) }}%</span>
+                <span class="title">{{ $receivable->isIrregular() ? 'Interés / mora' : 'Tasa anual' }}</span>
+                <span class="value">
+                    @if ($receivable->isIrregular())
+                        Sin interés · Mora {{ number_format((float) $receivable->tasa_mora_mensual, 2) }}%
+                    @else
+                        {{ number_format((float) $receivable->tasa_interes_anual, 2) }}%
+                    @endif
+                </span>
             </td>
         </tr>
     </table>
 
-    <h2>Detalle de cuotas</h2>
-    <table class="items">
-        <thead>
-            <tr>
-                <th style="width: 5%;">#</th>
-                <th style="width: 16%;">Vencimiento</th>
-                <th style="width: 12%;" class="right">Cuota</th>
-                <th style="width: 12%;" class="right">Interés</th>
-                <th style="width: 12%;" class="right">Capital</th>
-                <th style="width: 12%;" class="right">Pagado</th>
-                <th style="width: 13%;" class="right">Saldo</th>
-                <th style="width: 18%;">Estado</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach ($receivable->installments->sortBy('numero') as $installment)
+    @if ($receivable->isIrregular())
+        <div class="section box">
+            <h2>Pagos irregulares</h2>
+            <p class="muted">
+                Este contrato no genera un plan de cuotas. El total a pagar es el monto del contrato y el cliente puede
+                abonar cuando lo desee. La mora se calcula a partir del {{ ($receivable->fecha_vencimiento ?? $receivable->fecha_primer_pago)?->format('d/m/Y') }}
+                sobre el saldo pendiente, con una tasa mensual de {{ number_format((float) $receivable->tasa_mora_mensual, 2) }}%.
+            </p>
+        </div>
+    @else
+        <h2>Detalle de cuotas</h2>
+        <table class="items">
+            <thead>
                 <tr>
-                    <td>{{ $installment->numero }}</td>
-                    <td>{{ $installment->fecha_vencimiento?->format('d/m/Y') }}</td>
-                    <td class="right">${{ number_format((float) $installment->monto, 2) }}</td>
-                    <td class="right">${{ number_format((float) $installment->interes, 2) }}</td>
-                    <td class="right">${{ number_format((float) $installment->capital, 2) }}</td>
-                    <td class="right">${{ number_format((float) $installment->monto_pagado, 2) }}</td>
-                    <td class="right">${{ number_format($installment->saldo, 2) }}</td>
-                    <td><span class="badge badge-{{ $installment->estado->value }}">{{ $installment->estado->label() }}</span></td>
+                    <th style="width: 5%;">#</th>
+                    <th style="width: 16%;">Vencimiento</th>
+                    <th style="width: 12%;" class="right">Cuota</th>
+                    <th style="width: 12%;" class="right">Interés</th>
+                    <th style="width: 12%;" class="right">Capital</th>
+                    <th style="width: 12%;" class="right">Pagado</th>
+                    <th style="width: 13%;" class="right">Saldo</th>
+                    <th style="width: 18%;">Estado</th>
                 </tr>
-            @endforeach
-        </tbody>
-        <tfoot>
-            <tr>
-                <td colspan="2">Totales</td>
-                <td class="right">${{ number_format((float) $receivable->total_a_pagar, 2) }}</td>
-                <td class="right">${{ number_format((float) $receivable->interes_total, 2) }}</td>
-                <td></td>
-                <td class="right">${{ number_format($receivable->total_pagado, 2) }}</td>
-                <td class="right">${{ number_format($receivable->saldo_pendiente, 2) }}</td>
-                <td></td>
-            </tr>
-        </tfoot>
-    </table>
+            </thead>
+            <tbody>
+                @foreach ($receivable->installments->sortBy('numero') as $installment)
+                    <tr>
+                        <td>{{ $installment->numero }}</td>
+                        <td>{{ $installment->fecha_vencimiento?->format('d/m/Y') }}</td>
+                        <td class="right">${{ number_format((float) $installment->monto, 2) }}</td>
+                        <td class="right">${{ number_format((float) $installment->interes, 2) }}</td>
+                        <td class="right">${{ number_format((float) $installment->capital, 2) }}</td>
+                        <td class="right">${{ number_format((float) $installment->monto_pagado, 2) }}</td>
+                        <td class="right">${{ number_format($installment->saldo, 2) }}</td>
+                        <td><span class="badge badge-{{ $installment->estado->value }}">{{ $installment->estado->label() }}</span></td>
+                    </tr>
+                @endforeach
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="2">Totales</td>
+                    <td class="right">${{ number_format((float) $receivable->total_a_pagar, 2) }}</td>
+                    <td class="right">${{ number_format((float) $receivable->interes_total, 2) }}</td>
+                    <td></td>
+                    <td class="right">${{ number_format($receivable->total_pagado, 2) }}</td>
+                    <td class="right">${{ number_format($receivable->saldo_pendiente, 2) }}</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+    @endif
 
     @if ($receivable->observaciones)
         <div class="section" style="margin-top: 14px;">

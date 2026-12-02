@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\PaymentFrequency;
 use App\Enums\PaymentMethod;
+use App\Enums\ReceivableModality;
 use App\Enums\ReceivableStatus;
 use App\Models\Installment;
 use App\Models\Payment;
@@ -26,6 +27,16 @@ class ReceivableService
      */
     public function create(array $data, ?User $user = null): Receivable
     {
+        $modalidad = $data['modalidad'] ?? ReceivableModality::Plan;
+
+        if (! $modalidad instanceof ReceivableModality) {
+            $modalidad = ReceivableModality::from((string) $modalidad);
+        }
+
+        if ($modalidad->isIrregular()) {
+            return $this->createIrregular($data, $user);
+        }
+
         return DB::transaction(function () use ($data, $user) {
             $frecuencia = $data['frecuencia'] instanceof PaymentFrequency
                 ? $data['frecuencia']
@@ -51,6 +62,7 @@ class ReceivableService
                 'tasa_interes_anual' => $plan['tasa_interes_anual'],
                 'plazo' => $plan['plazo'],
                 'frecuencia' => $frecuencia->value,
+                'modalidad' => ReceivableModality::Plan->value,
                 'fecha_desembolso' => $fechaDesembolso->toDateString(),
                 'fecha_primer_pago' => Carbon::parse($data['fecha_primer_pago'] ?? today())->toDateString(),
                 'cuota' => $plan['cuota'],
@@ -67,6 +79,64 @@ class ReceivableService
             foreach ($plan['rows'] as $row) {
                 $receivable->installments()->create($row);
             }
+
+            return $receivable->load('installments');
+        });
+    }
+
+    /**
+     * Crea una cuenta con pagos irregulares: sin plan de amortización, sin
+     * intereses ordinarios y con una única cuota interna en la fecha de
+     * vencimiento para calcular la mora y registrar los abonos.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function createIrregular(array $data, ?User $user): Receivable
+    {
+        return DB::transaction(function () use ($data, $user) {
+            $monto = round((float) $data['monto'], 2);
+            $fechaDesembolso = Carbon::parse($data['fecha_desembolso'] ?? today());
+            $fechaVencimiento = Carbon::parse(
+                $data['fecha_vencimiento'] ?? $data['fecha_primer_pago'] ?? today()
+            );
+            $plazo = (int) ($data['plazo'] ?? 1);
+
+            $codigo = filled($data['codigo'] ?? null)
+                ? strtoupper(trim((string) $data['codigo']))
+                : $this->codes->next($fechaDesembolso->year);
+
+            $receivable = Receivable::create([
+                'codigo' => $codigo,
+                'client_id' => $data['client_id'],
+                'monto' => $monto,
+                'tasa_interes_anual' => 0,
+                'plazo' => $plazo,
+                'frecuencia' => PaymentFrequency::Unico->value,
+                'modalidad' => ReceivableModality::Irregular->value,
+                'fecha_desembolso' => $fechaDesembolso->toDateString(),
+                'fecha_primer_pago' => $fechaVencimiento->toDateString(),
+                'fecha_vencimiento' => $fechaVencimiento->toDateString(),
+                'cuota' => 0,
+                'interes_total' => 0,
+                'total_a_pagar' => $monto,
+                'tasa_mora_mensual' => round(
+                    (float) ($data['tasa_mora_mensual'] ?? config('cuentas.tasa_mora_default', 5)), 2
+                ),
+                'estado' => ReceivableStatus::Activo->value,
+                'observaciones' => $data['observaciones'] ?? null,
+                'created_by' => $user?->id,
+            ]);
+
+            $receivable->installments()->create([
+                'numero' => 1,
+                'fecha_vencimiento' => $fechaVencimiento->toDateString(),
+                'monto' => $monto,
+                'interes' => 0,
+                'capital' => $monto,
+                'saldo_pendiente' => $monto,
+                'abono_extra' => 0,
+                'monto_pagado' => 0,
+            ]);
 
             return $receivable->load('installments');
         });

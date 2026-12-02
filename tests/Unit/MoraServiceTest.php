@@ -132,6 +132,30 @@ class MoraServiceTest extends TestCase
         $this->assertEqualsWithDelta(0, $service->pendiente($installment, '2026-03-31'), 0.01);
     }
 
+    #[Test]
+    public function mora_on_an_irregular_account_grows_only_on_the_remaining_balance(): void
+    {
+        $installment = $this->overdueInstallment(
+            capital: 1000,
+            monto: 1000,
+            fechaVencimiento: '2026-01-01',
+            montoPagado: 400,
+        );
+
+        $service = app(MoraService::class);
+
+        // Saldo insoluto 600 × 5% ÷ 30 × 30 días = 30.
+        $this->assertEqualsWithDelta(30, $service->calculate($installment, '2026-01-31'), 0.01);
+
+        $base = $service->base($installment);
+        $installment->update(['monto_pagado' => 1000]);
+        $service->guardarBase($installment, $base);
+
+        // Al saldar la cuota se conserva la base proporcional del último saldo.
+        $this->assertEqualsWithDelta(600, (float) $installment->mora_base, 0.01);
+        $this->assertEqualsWithDelta(30, $service->calculate($installment, '2026-01-31'), 0.01);
+    }
+
     private function overdueInstallment(
         float $capital = 1000,
         float $monto = 1000,

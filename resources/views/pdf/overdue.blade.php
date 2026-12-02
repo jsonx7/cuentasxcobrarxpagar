@@ -72,7 +72,7 @@
             <tr>
                 <th style="width: 11%;">Contrato</th>
                 <th style="width: 20%;">Cliente</th>
-                <th style="width: 6%;" class="center">Cuota</th>
+                <th style="width: 6%;" class="center">Cuota / Venc.</th>
                 <th style="width: 11%;">Vence</th>
                 <th style="width: 7%;" class="center">Atraso</th>
                 <th style="width: 9%;" class="right">Cuota</th>
@@ -87,7 +87,7 @@
                 <tr>
                     <td>{{ $installment->receivable->codigo }}</td>
                     <td>{{ $installment->receivable->client->nombre }}</td>
-                    <td class="center">{{ $installment->numero }}</td>
+                    <td class="center">{{ $installment->receivable->isIrregular() ? 'Plazo' : $installment->numero }}</td>
                     <td>{{ $installment->fecha_vencimiento?->format('d/m/Y') }}</td>
                     <td class="center late">{{ $installment->dias_atraso }} d</td>
                     <td class="right">${{ number_format((float) $installment->monto, 2) }}</td>

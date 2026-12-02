@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\InstallmentStatus;
 use App\Enums\PaymentFrequency;
 use App\Enums\PaymentMethod;
+use App\Enums\ReceivableModality;
 use App\Enums\ReceivableStatus;
 use App\Models\Client;
 use App\Models\Installment;
@@ -12,6 +13,7 @@ use App\Models\PaymentAllocation;
 use App\Models\Receivable;
 use App\Models\User;
 use App\Services\MoraService;
+use App\Services\ReceivableService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
@@ -353,6 +355,64 @@ class ReceivablePaymentTest extends TestCase
         ])->assertSessionHasErrors('monto_mora');
 
         $this->assertDatabaseCount('payments', 0);
+    }
+
+    #[Test]
+    public function an_irregular_receivable_takes_payments_and_computes_mora_on_the_remaining_balance(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $client = Client::create([
+            'nombre' => 'Cliente Irregular',
+            'activo' => true,
+        ]);
+
+        $receivable = app(ReceivableService::class)->create([
+            'client_id' => $client->id,
+            'modalidad' => ReceivableModality::Irregular->value,
+            'monto' => 1000,
+            'plazo' => 6,
+            'tasa_mora_mensual' => 5,
+            'fecha_desembolso' => now()->subDays(90)->toDateString(),
+            'fecha_vencimiento' => now()->subDays(30)->toDateString(),
+        ]);
+
+        $this->actingAs($admin)->post(route('payments.store', $receivable), [
+            'monto' => 400,
+            'fecha_pago' => today()->toDateString(),
+            'metodo' => PaymentMethod::Efectivo->value,
+        ])->assertRedirect(route('receivables.show', $receivable));
+
+        $receivable->refresh();
+        $installment = $receivable->installments()->firstOrFail()->fresh();
+
+        $this->assertEqualsWithDelta(400, (float) $receivable->total_pagado, 0.01);
+        $this->assertEqualsWithDelta(600, (float) $receivable->saldo_pendiente, 0.01);
+        $this->assertEqualsWithDelta(400, (float) $installment->monto_pagado, 0.01);
+
+        $mora = app(MoraService::class);
+
+        // Saldo insoluto 600 × 5% ÷ 30 × 30 días de atraso = 30.
+        $this->assertEqualsWithDelta(30, $mora->pendiente($installment, today()), 0.01);
+
+        $this->actingAs($admin)->post(route('payments.store', $receivable), [
+            'monto' => 30,
+            'monto_mora' => 30,
+            'fecha_pago' => today()->toDateString(),
+            'metodo' => PaymentMethod::Efectivo->value,
+        ])->assertRedirect(route('receivables.show', $receivable));
+
+        $installment->refresh();
+        $this->assertEqualsWithDelta(30, (float) $installment->mora_pagada, 0.01);
+        $this->assertEqualsWithDelta(0, $mora->pendiente($installment, today()), 0.01);
+
+        $moraPayment = $receivable->payments()->latest('id')->firstOrFail();
+
+        $this->actingAs($admin)->delete(route('payments.destroy', $moraPayment))
+            ->assertRedirect(route('receivables.show', $receivable));
+
+        $installment->refresh();
+        $this->assertEqualsWithDelta(0, (float) $installment->mora_pagada, 0.01);
+        $this->assertEqualsWithDelta(30, $mora->pendiente($installment, today()), 0.01);
     }
 
     private function receivableWithInstallments(

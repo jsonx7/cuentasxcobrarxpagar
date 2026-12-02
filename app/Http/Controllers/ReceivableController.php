@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\PaymentFrequency;
 use App\Enums\PaymentMethod;
+use App\Enums\ReceivableModality;
 use App\Enums\ReceivableStatus;
 use App\Http\Requests\StoreReceivableRequest;
 use App\Models\Client;
@@ -63,8 +64,10 @@ class ReceivableController extends Controller
         return view('receivables.create', [
             'clients' => Client::query()->active()->orderBy('nombre')->get(),
             'frecuenciaDefault' => $frecuencia,
+            'modalidadDefault' => ReceivableModality::Plan,
             'fechaDesembolso' => now()->toDateString(),
             'fechaPrimerPago' => now()->addMonthNoOverflow()->toDateString(),
+            'fechaVencimiento' => now()->addMonthNoOverflow()->toDateString(),
             'tasaDefault' => (float) config('cuentas.tasa_interes_default', 8),
             'tasaMoraDefault' => (float) config('cuentas.tasa_mora_default', 5),
         ]);
@@ -74,9 +77,13 @@ class ReceivableController extends Controller
     {
         $receivable = $service->create($request->validated(), $request->user());
 
+        $mensaje = $receivable->isIrregular()
+            ? 'Contrato '.$receivable->codigo.' creado. Registra los abonos cuando el cliente pague.'
+            : 'Contrato '.$receivable->codigo.' creado y plan de pagos generado.';
+
         return redirect()
             ->route('receivables.show', $receivable)
-            ->with('success', 'Contrato '.$receivable->codigo.' creado y plan de pagos generado.');
+            ->with('success', $mensaje);
     }
 
     public function show(Receivable $receivable, MoraService $mora): View
@@ -109,7 +116,7 @@ class ReceivableController extends Controller
             ->setPaper('letter')
             ->setOption('defaultFont', 'DejaVu Sans');
 
-        return $pdf->download('plan-pagos-'.$receivable->codigo.'.pdf');
+        return $pdf->download(($receivable->isIrregular() ? 'contrato-' : 'plan-pagos-').$receivable->codigo.'.pdf');
     }
 
     public function estadoPdf(Receivable $receivable, MoraService $mora): Response

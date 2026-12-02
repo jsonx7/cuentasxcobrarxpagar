@@ -14,6 +14,9 @@
         ]);
         $puedeEliminar = $receivable->payments->isEmpty();
         $puedeCancelar = ! $receivable->isCancelado() && ! $receivable->isPagado();
+        $esIrregular = $receivable->isIrregular();
+        $fechaVencimiento = $receivable->fecha_vencimiento ?? $receivable->fecha_primer_pago;
+        $vencido = $esIrregular && $receivable->saldo_pendiente > 0 && $fechaVencimiento?->lt(today());
 
         // Saldo de cuotas después de cada abono (la mora se contabiliza aparte).
         $saldoPosterior = [];
@@ -37,7 +40,7 @@
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('receivables.pdf', $receivable) }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
-                    Plan en PDF
+                    {{ $esIrregular ? 'Contrato en PDF' : 'Plan en PDF' }}
                 </a>
                 <a href="{{ route('receivables.estado.pdf', $receivable) }}" class="inline-flex items-center gap-2 rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
@@ -62,7 +65,13 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="font-mono text-xs font-semibold uppercase tracking-wider text-indigo-300">{{ $receivable->codigo }}</span>
                             <x-status-badge :status="$receivable->estado" class="!bg-white/10 !text-white !ring-white/20" />
-                            @if ($receivable->cuotas_vencidas > 0)
+                            @if ($esIrregular)
+                                @if ($vencido)
+                                    <span class="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-300 ring-1 ring-inset ring-rose-400/30">
+                                        Plazo vencido
+                                    </span>
+                                @endif
+                            @elseif ($receivable->cuotas_vencidas > 0)
                                 <span class="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-medium text-rose-300 ring-1 ring-inset ring-rose-400/30">
                                     {{ $receivable->cuotas_vencidas }} vencida(s)
                                 </span>
@@ -70,7 +79,12 @@
                         </div>
                         <h2 class="mt-2 text-2xl font-semibold tracking-tight"><x-money :value="$receivable->monto" /></h2>
                         <p class="mt-1 text-sm text-slate-400">
-                            {{ $receivable->client->nombre }} · {{ $receivable->frecuencia->label() }} · {{ $receivable->plazo }} cuota(s)
+                            {{ $receivable->client->nombre }} ·
+                            @if ($esIrregular)
+                                Pagos irregulares · vence {{ $fechaVencimiento?->format('d/m/Y') }}
+                            @else
+                                {{ $receivable->frecuencia->label() }} · {{ $receivable->plazo }} cuota(s)
+                            @endif
                         </p>
                     </div>
 
@@ -122,19 +136,37 @@
 
             <div class="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="rounded-xl bg-slate-50 p-4">
-                    <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Cuota</p>
-                    <p class="mt-1 text-xl font-semibold text-slate-900"><x-money :value="$receivable->cuota" /></p>
-                    <p class="text-xs text-slate-400">{{ $receivable->frecuencia->shortLabel() }}</p>
+                    <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $esIrregular ? 'Vencimiento' : 'Cuota' }}</p>
+                    <p class="mt-1 text-xl font-semibold text-slate-900">
+                        @if ($esIrregular)
+                            {{ $fechaVencimiento?->format('d/m/Y') }}
+                        @else
+                            <x-money :value="$receivable->cuota" />
+                        @endif
+                    </p>
+                    <p class="text-xs text-slate-400">{{ $esIrregular ? 'Pago único al vencer el plazo' : $receivable->frecuencia->shortLabel() }}</p>
                 </div>
                 <div class="rounded-xl bg-slate-50 p-4">
                     <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Total a pagar</p>
                     <p class="mt-1 text-xl font-semibold text-slate-900"><x-money :value="$receivable->total_a_pagar" /></p>
-                    <p class="text-xs text-slate-400">Interés: <x-money :value="$receivable->interes_total" /></p>
+                    <p class="text-xs text-slate-400">
+                        @if ($esIrregular)
+                            Sin intereses ordinarios
+                        @else
+                            Interés: <x-money :value="$receivable->interes_total" />
+                        @endif
+                    </p>
                 </div>
                 <div class="rounded-xl bg-slate-50 p-4">
-                    <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Abonado a cuotas</p>
+                    <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Abonado</p>
                     <p class="mt-1 text-xl font-semibold text-emerald-600"><x-money :value="$receivable->total_pagado" /></p>
-                    <p class="text-xs text-slate-400">{{ $receivable->cuotas_pagadas }} de {{ $receivable->plazo }} cuota(s)</p>
+                    <p class="text-xs text-slate-400">
+                        @if ($esIrregular)
+                            {{ number_format($receivable->progreso, 1) }}% completado
+                        @else
+                            {{ $receivable->cuotas_pagadas }} de {{ $receivable->plazo }} cuota(s)
+                        @endif
+                    </p>
                 </div>
                 <div class="rounded-xl bg-slate-50 p-4">
                     <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Saldo pendiente</p>
@@ -174,8 +206,8 @@
                     <p class="mt-1 text-slate-800">{{ $receivable->fecha_desembolso->format('d/m/Y') }}</p>
                 </div>
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Primer pago</p>
-                    <p class="mt-1 text-slate-800">{{ $receivable->fecha_primer_pago->format('d/m/Y') }}</p>
+                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $esIrregular ? 'Vencimiento' : 'Primer pago' }}</p>
+                    <p class="mt-1 text-slate-800">{{ ($esIrregular ? $fechaVencimiento : $receivable->fecha_primer_pago)?->format('d/m/Y') }}</p>
                 </div>
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Tasa anual / mora</p>
@@ -194,7 +226,7 @@
             </div>
         </section>
 
-        @if ($siguiente && ! $receivable->isCancelado())
+        @if (! $esIrregular && $siguiente && ! $receivable->isCancelado())
             <div class="mt-6 flex flex-col gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex items-start gap-3">
                     <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-600">
@@ -213,12 +245,37 @@
             </div>
         @endif
 
-        <section class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" x-data="{ tab: 'plan' }">
+        @if ($esIrregular && ! $receivable->isCancelado())
+            <div class="mt-6 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-start gap-3">
+                    <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </span>
+                    <div>
+                        <p class="text-sm font-semibold text-amber-900">Vencimiento del plazo: {{ $fechaVencimiento?->format('d/m/Y') }}</p>
+                        <p class="text-xs text-amber-800">
+                            Saldo: <strong><x-money :value="$receivable->saldo_pendiente" /></strong>
+                            · Mora pendiente: <strong><x-money :value="$mora['pendiente']" /></strong>
+                            · {{ $vencido ? 'Plazo vencido' : 'Plazo vigente' }}
+                        </p>
+                    </div>
+                </div>
+                @if ($user?->canWrite() && $mora['pendiente'] > 0)
+                    <button type="button" class="inline-flex items-center justify-center gap-2 rounded-lg bg-rose-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-500" @click="show({ monto: {{ $mora['pendiente'] }}, mora: {{ $mora['pendiente'] }} })">
+                        Cobrar mora pendiente
+                    </button>
+                @endif
+            </div>
+        @endif
+
+        <section class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" x-data="{ tab: @js($esIrregular ? 'abonos' : 'plan') }">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3">
                 <div class="flex gap-1 rounded-xl bg-slate-100 p-1">
-                    <button type="button" class="rounded-lg px-3 py-1.5 text-sm font-medium transition" x-bind:class="tab === 'plan' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'" @click="tab = 'plan'">
-                        Plan de pagos <span class="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">{{ $installments->count() }}</span>
-                    </button>
+                    @if (! $esIrregular)
+                        <button type="button" class="rounded-lg px-3 py-1.5 text-sm font-medium transition" x-bind:class="tab === 'plan' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'" @click="tab = 'plan'">
+                            Plan de pagos <span class="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">{{ $installments->count() }}</span>
+                        </button>
+                    @endif
                     <button type="button" class="rounded-lg px-3 py-1.5 text-sm font-medium transition" x-bind:class="tab === 'abonos' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'" @click="tab = 'abonos'">
                         Historial de pagos <span class="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">{{ $receivable->payments->count() }}</span>
                     </button>
@@ -231,7 +288,8 @@
                 @endif
             </div>
 
-            <div x-show="tab === 'plan'" class="overflow-x-auto">
+            @if (! $esIrregular)
+                <div x-show="tab === 'plan'" class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-slate-100 text-sm">
                     <thead class="bg-slate-50/70 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <tr>
@@ -293,11 +351,12 @@
                     </tfoot>
                 </table>
             </div>
+            @endif
 
             <div x-show="tab === 'abonos'" x-cloak>
                 @if ($receivable->payments->isEmpty())
                     <div class="p-5">
-                        <x-empty-state title="Sin abonos registrados" description="Los abonos en dinero aparecerán aquí con su distribución por cuota.">
+                        <x-empty-state title="Sin abonos registrados" description="{{ $esIrregular ? 'Los abonos en dinero aparecerán aquí con su fecha y método de pago.' : 'Los abonos en dinero aparecerán aquí con su distribución por cuota.' }}">
                             @if ($user?->canWrite() && ! $receivable->isCancelado() && ($receivable->saldo_pendiente > 0 || $mora['pendiente'] > 0))
                                 <x-slot:action>
                                     <button type="button" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500" @click="show()">Registrar primer abono</button>
@@ -311,7 +370,7 @@
                             <thead class="bg-slate-50/70 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                                 <tr>
                                     <th class="px-5 py-3">Fecha</th>
-                                    <th class="px-5 py-3 text-right">A cuotas</th>
+                                    <th class="px-5 py-3 text-right">{{ $esIrregular ? 'Abono' : 'A cuotas' }}</th>
                                     <th class="px-5 py-3 text-right">Mora</th>
                                     <th class="px-5 py-3 text-right">Saldo posterior</th>
                                     <th class="px-5 py-3">Método</th>
@@ -374,7 +433,7 @@
                         <div>
                             <h3 id="payment-modal-title" class="text-base font-semibold text-slate-900">Registrar abono</h3>
                             <p class="text-xs text-slate-500" x-show="installmentLabel">Aplicar a <span class="font-semibold text-slate-700" x-text="installmentLabel"></span></p>
-                            <p class="text-xs text-slate-500" x-show="!installmentLabel">Se distribuye en las cuotas pendientes más antiguas.</p>
+                            <p class="text-xs text-slate-500" x-show="!installmentLabel">{{ $esIrregular ? 'Se aplica al saldo del contrato; la mora se registra aparte.' : 'Se distribuye en las cuotas pendientes más antiguas.' }}</p>
                         </div>
                     </div>
                     <button type="button" class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-200 hover:text-slate-600" @click="close()" aria-label="Cerrar">
@@ -400,7 +459,7 @@
                                         <input id="monto" name="monto" type="number" step="0.01" min="0.01" x-model.number="monto" x-ref="montoInput"
                                             class="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
                                     </div>
-                                    <p class="mt-1 text-xs text-slate-400">Se aplica a las cuotas pendientes más antiguas.</p>
+                                    <p class="mt-1 text-xs text-slate-400">{{ $esIrregular ? 'Se aplica al saldo pendiente del contrato.' : 'Se aplica a las cuotas pendientes más antiguas.' }}</p>
                                 </div>
 
                                 <div>
@@ -435,7 +494,7 @@
                                 <input id="monto_mora" name="monto_mora" type="number" step="0.01" min="0" x-model.number="montoMora"
                                     class="block w-full rounded-lg border border-rose-200 bg-white py-2 pl-8 pr-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-400/20">
                             </div>
-                            <p class="mt-1 text-xs text-rose-700/80">Se descuenta del monto del abono; el resto se aplica a cuotas. Puede pagarse aunque el contrato esté saldado.</p>
+                            <p class="mt-1 text-xs text-rose-700/80">Se descuenta del monto del abono; el resto se aplica {{ $esIrregular ? 'al saldo del contrato' : 'a cuotas' }}. Puede pagarse aunque el contrato esté saldado.</p>
                         </section>
 
                         <section>
@@ -464,11 +523,11 @@
                         <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-3">
                             <div><span class="text-slate-500">Monto del abono</span><p class="font-semibold text-slate-800" x-text="money(efectivo)"></p></div>
                             <div><span class="text-slate-500">Para mora</span><p class="font-semibold text-rose-600" x-text="money(moraAsignada)"></p></div>
-                            <div><span class="text-slate-500">Aplicado a cuotas</span><p class="font-semibold text-slate-800" x-text="money(totalCuotas)"></p></div>
+                            <div><span class="text-slate-500">{{ $esIrregular ? 'Aplicado al saldo' : 'Aplicado a cuotas' }}</span><p class="font-semibold text-slate-800" x-text="money(totalCuotas)"></p></div>
                         </div>
                         <div class="mt-3 flex flex-col gap-3 rounded-xl bg-indigo-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                             <div class="text-sm text-indigo-900">
-                                <p>Aplicado a cuotas: <strong class="text-base" x-text="money(totalCuotas)"></strong></p>
+                                <p>{{ $esIrregular ? 'Aplicado al saldo' : 'Aplicado a cuotas' }}: <strong class="text-base" x-text="money(totalCuotas)"></strong></p>
                                 <p class="text-xs text-indigo-700">La mora se contabiliza aparte y nunca se capitaliza.</p>
                             </div>
                             <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500">

@@ -88,11 +88,14 @@
                 </td>
                 <td width="18%">
                     <span class="label">Contrato</span>
-                    <span class="value">{{ $receivable->fecha_desembolso?->format('d/m/Y') }} · {{ $receivable->plazo }} cuota(s)</span>
+                    <span class="value">
+                        {{ $receivable->fecha_desembolso?->format('d/m/Y') }} ·
+                        {{ $receivable->isIrregular() ? 'Pagos irregulares' : $receivable->plazo.' cuota(s)' }}
+                    </span>
                 </td>
                 <td width="18%">
-                    <span class="label">Primer pago</span>
-                    <span class="value">{{ $receivable->fecha_primer_pago?->format('d/m/Y') }}</span>
+                    <span class="label">{{ $receivable->isIrregular() ? 'Vencimiento' : 'Primer pago' }}</span>
+                    <span class="value">{{ ($receivable->isIrregular() ? ($receivable->fecha_vencimiento ?? $receivable->fecha_primer_pago) : $receivable->fecha_primer_pago)?->format('d/m/Y') }}</span>
                 </td>
             </tr>
         </table>
@@ -131,8 +134,14 @@
                 <span class="value">${{ number_format($mora['pagada'], 2) }}</span>
             </td>
             <td>
-                <span class="title">Cuotas pendientes</span>
-                <span class="value">{{ $receivable->installments->filter(fn ($cuota) => ! $cuota->esta_pagada)->count() }} de {{ $receivable->installments->count() }}</span>
+                <span class="title">{{ $receivable->isIrregular() ? 'Vencimiento' : 'Cuotas pendientes' }}</span>
+                <span class="value">
+                    @if ($receivable->isIrregular())
+                        {{ ($receivable->fecha_vencimiento ?? $receivable->fecha_primer_pago)?->format('d/m/Y') }}
+                    @else
+                        {{ $receivable->installments->filter(fn ($cuota) => ! $cuota->esta_pagada)->count() }} de {{ $receivable->installments->count() }}
+                    @endif
+                </span>
             </td>
         </tr>
     </table>

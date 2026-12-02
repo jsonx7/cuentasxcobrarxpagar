@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\PaymentFrequency;
+use App\Enums\ReceivableModality;
 use App\Models\Client;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,7 +18,12 @@ class StoreReceivableRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $frecuencia = (string) $this->input('frecuencia', PaymentFrequency::Mensual->value);
+        $modalidad = (string) $this->input('modalidad', ReceivableModality::Plan->value);
+        $esIrregular = $modalidad === ReceivableModality::Irregular->value;
+        $frecuencia = $esIrregular
+            ? PaymentFrequency::Unico->value
+            : (string) $this->input('frecuencia', PaymentFrequency::Mensual->value);
+        $fechaVencimiento = $esIrregular ? $this->input('fecha_vencimiento') : null;
 
         $this->merge([
             'client_id' => $this->integer('client_id') ?: null,
@@ -25,13 +31,22 @@ class StoreReceivableRequest extends FormRequest
                 ? strtoupper(trim((string) $this->input('codigo')))
                 : null,
             'monto' => $this->parseNumber($this->input('monto')),
-            'tasa_interes_anual' => $this->parseNumber($this->input('tasa_interes_anual'))
-                ?? (float) config('cuentas.tasa_interes_default', 8),
+            'tasa_interes_anual' => $esIrregular
+                ? 0
+                : ($this->parseNumber($this->input('tasa_interes_anual'))
+                    ?? (float) config('cuentas.tasa_interes_default', 8)),
             'tasa_mora_mensual' => $this->parseNumber($this->input('tasa_mora_mensual'))
                 ?? (float) config('cuentas.tasa_mora_default', 5),
-            'plazo' => $frecuencia === PaymentFrequency::Unico->value ? 1 : $this->input('plazo'),
+            'plazo' => $esIrregular
+                ? $this->input('plazo')
+                : ($frecuencia === PaymentFrequency::Unico->value ? 1 : $this->input('plazo')),
             'frecuencia' => $frecuencia,
+            'modalidad' => $modalidad,
             'fecha_desembolso' => $this->input('fecha_desembolso') ?: now()->toDateString(),
+            'fecha_primer_pago' => $esIrregular
+                ? ($fechaVencimiento ?: $this->input('fecha_primer_pago'))
+                : $this->input('fecha_primer_pago'),
+            'fecha_vencimiento' => $fechaVencimiento,
             'observaciones' => filled($this->input('observaciones')) ? trim((string) $this->input('observaciones')) : null,
         ]);
     }
@@ -52,11 +67,24 @@ class StoreReceivableRequest extends FormRequest
                 'integer',
                 'min:1',
                 'max:520',
-                Rule::requiredIf(fn () => $this->input('frecuencia') !== PaymentFrequency::Unico->value),
+                Rule::requiredIf(fn () => $this->input('modalidad') === ReceivableModality::Irregular->value
+                    || $this->input('frecuencia') !== PaymentFrequency::Unico->value),
             ],
             'frecuencia' => ['required', Rule::in(array_keys(PaymentFrequency::createOptions()))],
+            'modalidad' => ['required', Rule::in(array_keys(ReceivableModality::options()))],
             'fecha_desembolso' => ['required', 'date'],
-            'fecha_primer_pago' => ['required', 'date', 'after_or_equal:fecha_desembolso'],
+            'fecha_primer_pago' => [
+                'nullable',
+                'date',
+                'after_or_equal:fecha_desembolso',
+                Rule::requiredIf(fn () => $this->input('modalidad') !== ReceivableModality::Irregular->value),
+            ],
+            'fecha_vencimiento' => [
+                'nullable',
+                'date',
+                'after_or_equal:fecha_desembolso',
+                Rule::requiredIf(fn () => $this->input('modalidad') === ReceivableModality::Irregular->value),
+            ],
             'observaciones' => ['nullable', 'string', 'max:2000'],
         ];
     }
@@ -85,7 +113,10 @@ class StoreReceivableRequest extends FormRequest
             'monto.min' => 'El monto debe ser mayor que cero.',
             'plazo.required' => 'Indica el plazo en meses.',
             'plazo.min' => 'El plazo debe tener al menos un mes.',
+            'modalidad.required' => 'Selecciona la modalidad del contrato.',
             'fecha_primer_pago.after_or_equal' => 'La primera fecha de pago no puede ser anterior al desembolso.',
+            'fecha_vencimiento.required' => 'Indica la fecha de vencimiento del plazo.',
+            'fecha_vencimiento.after_or_equal' => 'La fecha de vencimiento no puede ser anterior al desembolso.',
             'tasa_interes_anual.max' => 'La tasa de interés no puede superar el 100%.',
             'tasa_mora_mensual.max' => 'La tasa de mora no puede superar el 100%.',
         ];
@@ -104,8 +135,10 @@ class StoreReceivableRequest extends FormRequest
             'tasa_mora_mensual' => 'tasa de mora mensual',
             'plazo' => 'plazo en meses',
             'frecuencia' => 'frecuencia de pago',
+            'modalidad' => 'modalidad',
             'fecha_desembolso' => 'fecha de desembolso',
             'fecha_primer_pago' => 'primera fecha de pago',
+            'fecha_vencimiento' => 'fecha de vencimiento',
             'observaciones' => 'observaciones',
         ];
     }

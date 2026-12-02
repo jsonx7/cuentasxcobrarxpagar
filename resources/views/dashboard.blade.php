@@ -68,7 +68,7 @@
         <section class="rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-2">
             <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
                 <div>
-                    <h2 class="text-sm font-semibold text-slate-800">Próximas cuotas y pendientes</h2>
+                    <h2 class="text-sm font-semibold text-slate-800">Próximos vencimientos y pendientes</h2>
                     <p class="text-xs text-slate-500">Ordenadas por fecha de vencimiento.</p>
                 </div>
                 <a href="{{ route('reports.overdue') }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Ver vencidas</a>
@@ -85,7 +85,7 @@
                             <tr>
                                 <th class="px-5 py-3">Cliente</th>
                                 <th class="px-5 py-3">Contrato</th>
-                                <th class="px-5 py-3">Cuota</th>
+                                <th class="px-5 py-3">Cuota / Venc.</th>
                                 <th class="px-5 py-3">Vence</th>
                                 <th class="px-5 py-3 text-right">Saldo</th>
                                 <th class="px-5 py-3">Estado</th>
@@ -100,7 +100,7 @@
                                         </a>
                                     </td>
                                     <td class="px-5 py-3 text-slate-500">{{ $cuota->receivable->codigo }}</td>
-                                    <td class="px-5 py-3 text-slate-500">#{{ $cuota->numero }}</td>
+                                    <td class="px-5 py-3 text-slate-500">{{ $cuota->receivable->isIrregular() ? 'Vencimiento' : '#'.$cuota->numero }}</td>
                                     <td class="px-5 py-3 text-slate-500">{{ $cuota->fecha_vencimiento->format('d/m/Y') }}</td>
                                     <td class="px-5 py-3 text-right font-medium text-slate-800"><x-money :value="$cuota->saldo" /></td>
                                     <td class="px-5 py-3"><x-status-badge :status="$cuota->estado" /></td>
