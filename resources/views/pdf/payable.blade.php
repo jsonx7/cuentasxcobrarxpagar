@@ -97,6 +97,35 @@
                     <span class="value">{{ $payable->fecha_primer_pago?->format('d/m/Y') ?? '—' }}</span>
                 </td>
             </tr>
+            <tr>
+                <td colspan="2">
+                    <span class="label">Tipo de pago</span>
+                    <span class="value">{{ $payable->tipo_pago?->label() ?? 'Crédito normal' }}</span>
+                </td>
+                @if ($payable->isAnticipoBl())
+                    <td colspan="2">
+                        <span class="label">Fecha del BL</span>
+                        <span class="value">{{ $payable->fecha_bl?->format('d/m/Y') ?? 'En espera' }}</span>
+                    </td>
+                    <td>
+                        <span class="label">Plazo desde el BL</span>
+                        <span class="value">{{ $payable->plazo_dias_bl }} días</span>
+                    </td>
+                    <td>
+                        <span class="label">Recordatorio</span>
+                        <span class="value">{{ $payable->fecha_bl ? 'Vencimiento único' : 'En espera de BL' }}</span>
+                    </td>
+                @else
+                    <td colspan="2">
+                        <span class="label">Frecuencia del recordatorio</span>
+                        <span class="value">{{ $payable->frecuencia_recordatorio?->label() ?? 'Mensual' }}</span>
+                    </td>
+                    <td colspan="2">
+                        <span class="label">Recordatorio</span>
+                        <span class="value">Recurrente por abonos</span>
+                    </td>
+                @endif
+            </tr>
         </table>
     </div>
 
@@ -116,7 +145,7 @@
             </td>
             <td>
                 <span class="title">Próxima fecha de pago</span>
-                <span class="amount">{{ $payable->fecha_proxima_pago?->format('d/m/Y') ?? '—' }}</span>
+                <span class="amount">{{ $payable->estaEnEsperaDeBl() ? 'En espera de BL' : ($payable->fecha_proxima_pago?->format('d/m/Y') ?? '—') }}</span>
             </td>
         </tr>
         <tr>
@@ -190,7 +219,7 @@
 
     <div class="footer">
         <p>{{ config('app.name') }} · Estado generado por {{ auth()->user()?->name ?? 'Sistema' }} el {{ now()->format('d/m/Y H:i') }} · Montos en USD.</p>
-        <p>La prima se registra como pago anticipado, descuenta el saldo pero no cuenta como abono ni mueve la próxima fecha. Las obligaciones por pagar no generan mora ni intereses.</p>
+        <p>La prima se registra como pago anticipado, descuenta el saldo pero no cuenta como abono ni mueve la próxima fecha. Las obligaciones normales usan recordatorio mensual o trimestral; las de anticipo con BL tienen un vencimiento único calculado desde la fecha del BL. No genera mora ni intereses.</p>
     </div>
 </body>
 </html>

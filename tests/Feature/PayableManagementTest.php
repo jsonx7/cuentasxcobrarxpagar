@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PayablePaymentType;
+use App\Enums\PayableReminderFrequency;
 use App\Enums\PayableStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\SupplierType;
@@ -142,6 +144,10 @@ class PayableManagementTest extends TestCase
             ->assertSee('Sí se abonó prima o anticipo')
             ->assertSee('monto_prima')
             ->assertSee('fecha_prima')
+            ->assertSee('Tipo de pago')
+            ->assertSee('Anticipo con BL')
+            ->assertSee('Frecuencia del recordatorio')
+            ->assertSee('plazo_dias_bl')
             ->assertDontSee('Número de cuotas');
     }
 
@@ -703,6 +709,167 @@ class PayableManagementTest extends TestCase
     }
 
     #[Test]
+    public function the_next_payment_date_advances_three_months_for_a_quarterly_reminder(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $supplier = $this->createSupplier();
+
+        $this->actingAs($admin)->post(route('payables.store'), [
+            'supplier_id' => $supplier->id,
+            'concepto' => 'Factura con recordatorio trimestral',
+            'monto' => 300,
+            'fecha_emision' => '2026-01-01',
+            'fecha_primer_pago' => '2026-01-31',
+            'fecha_vencimiento' => '2026-01-31',
+            'tipo_pago' => PayablePaymentType::Normal->value,
+            'frecuencia_recordatorio' => PayableReminderFrequency::Trimestral->value,
+        ])->assertRedirect();
+
+        $payable = Payable::query()->firstOrFail();
+
+        $this->assertSame(PayableReminderFrequency::Trimestral, $payable->frecuencia_recordatorio);
+        $this->assertSame('2026-01-31', $payable->fecha_proxima_pago->toDateString());
+
+        $fechasEsperadas = ['2026-04-30', '2026-07-31', null];
+
+        foreach (['2026-01-31', '2026-04-30', '2026-07-31'] as $numero => $fechaPago) {
+            $this->actingAs($admin)->post(route('payable-payments.store', $payable), [
+                'monto' => 100,
+                'concepto' => 'Abono trimestral '.($numero + 1),
+                'fecha_pago' => $fechaPago,
+            ])->assertRedirect();
+
+            $payable->refresh();
+            $this->assertSame($fechasEsperadas[$numero], $payable->fecha_proxima_pago?->toDateString());
+        }
+
+        $this->assertSame(PayableStatus::Pagado, $payable->estado);
+    }
+
+    #[Test]
+    public function an_anticipo_bl_payable_requires_a_prima_and_waits_for_the_bl(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $supplier = $this->createSupplier();
+
+        $data = [
+            'supplier_id' => $supplier->id,
+            'concepto' => 'Factura con anticipo y BL',
+            'monto' => 1000,
+            'fecha_emision' => now()->toDateString(),
+            'tipo_pago' => PayablePaymentType::AnticipoBl->value,
+            'plazo_dias_bl' => 180,
+        ];
+
+        $this->actingAs($admin)->post(route('payables.store'), $data)
+            ->assertSessionHasErrors(['tiene_prima', 'monto_prima', 'fecha_prima']);
+
+        $this->assertDatabaseCount('payables', 0);
+
+        $this->actingAs($admin)->post(route('payables.store'), $data + [
+            'tiene_prima' => 1,
+            'monto_prima' => 200,
+            'fecha_prima' => now()->toDateString(),
+        ])->assertRedirect();
+
+        $payable = Payable::query()->firstOrFail();
+
+        $this->assertSame(PayablePaymentType::AnticipoBl, $payable->tipo_pago);
+        $this->assertNull($payable->fecha_bl);
+        $this->assertNull($payable->fecha_vencimiento);
+        $this->assertNull($payable->fecha_primer_pago);
+        $this->assertNull($payable->fecha_proxima_pago);
+        $this->assertTrue($payable->estaEnEsperaDeBl());
+        $this->assertEqualsWithDelta(800, (float) $payable->saldo_pendiente, 0.01);
+        $this->assertSame(0, $payable->abonos_registrados);
+
+        $this->actingAs($admin)->get(route('payables.upcoming'))
+            ->assertOk()
+            ->assertViewHas('totales.cantidad', 0);
+
+        $this->actingAs($admin)->get(route('payables.overdue'))
+            ->assertOk()
+            ->assertViewHas('totales.cantidad', 0);
+
+        $this->actingAs($admin)->get(route('payables.show', $payable))
+            ->assertOk()
+            ->assertSee('En espera de BL')
+            ->assertSee('Registrar BL');
+    }
+
+    #[Test]
+    public function registering_the_bl_sets_one_due_date_and_the_reminder_does_not_move_with_payments(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $supplier = $this->createSupplier();
+        $fechaBl = today()->subDays(30);
+        $vencimiento = $fechaBl->copy()->addDays(180);
+
+        $this->actingAs($admin)->post(route('payables.store'), [
+            'supplier_id' => $supplier->id,
+            'concepto' => 'Factura con BL pendiente',
+            'monto' => 1000,
+            'fecha_emision' => $fechaBl->copy()->subDays(5)->toDateString(),
+            'tipo_pago' => PayablePaymentType::AnticipoBl->value,
+            'plazo_dias_bl' => 180,
+            'tiene_prima' => 1,
+            'monto_prima' => 200,
+            'fecha_prima' => $fechaBl->toDateString(),
+        ])->assertRedirect();
+
+        $payable = Payable::query()->firstOrFail();
+
+        $this->actingAs($admin)->post(route('payables.bl', $payable), [
+            'fecha_bl' => $fechaBl->toDateString(),
+            'plazo_dias_bl' => 180,
+        ])->assertRedirect(route('payables.show', $payable));
+
+        $payable->refresh();
+
+        $this->assertSame($fechaBl->toDateString(), $payable->fecha_bl->toDateString());
+        $this->assertSame($vencimiento->toDateString(), $payable->fecha_vencimiento->toDateString());
+        $this->assertSame($vencimiento->toDateString(), $payable->fecha_primer_pago->toDateString());
+        $this->assertSame($vencimiento->toDateString(), $payable->fecha_proxima_pago->toDateString());
+        $this->assertFalse($payable->estaEnEsperaDeBl());
+
+        $this->actingAs($admin)->get(route('payables.upcoming'))
+            ->assertOk()
+            ->assertSee($payable->codigo);
+
+        $fechaRecordatorio = $payable->fecha_proxima_pago->toDateString();
+
+        $this->actingAs($admin)->post(route('payable-payments.store', $payable), [
+            'monto' => 100,
+            'concepto' => 'Abono parcial con BL registrado',
+            'fecha_pago' => now()->toDateString(),
+        ])->assertRedirect();
+
+        $payable->refresh();
+
+        $this->assertSame($fechaRecordatorio, $payable->fecha_proxima_pago->toDateString());
+        $this->assertSame(1, $payable->abonos_registrados);
+
+        $this->actingAs($admin)->post(route('payables.bl', $payable), [
+            'fecha_bl' => now()->toDateString(),
+            'plazo_dias_bl' => 180,
+        ])->assertSessionHasErrors('fecha_bl');
+    }
+
+    #[Test]
+    public function a_normal_payable_cannot_register_a_bl(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $payable = $this->createPayable($this->createSupplier());
+
+        $this->actingAs($admin)->post(route('payables.bl', $payable), [
+            'fecha_bl' => now()->toDateString(),
+            'plazo_dias_bl' => 180,
+        ])->assertSessionHasErrors('fecha_bl');
+
+        $this->assertNull($payable->fresh()->fecha_bl);
+    }
+
+    #[Test]
     public function the_payable_status_pdf_can_be_downloaded(): void
     {
         $admin = User::factory()->admin()->create();
@@ -747,6 +914,10 @@ class PayableManagementTest extends TestCase
         $this->actingAs($user)->post(route('payables.store'), [])->assertForbidden();
         $this->actingAs($user)->post(route('payable-payments.store', $payable), ['monto' => 1])->assertForbidden();
         $this->actingAs($user)->post(route('payables.cancel', $payable))->assertForbidden();
+        $this->actingAs($user)->post(route('payables.bl', $payable), [
+            'fecha_bl' => now()->toDateString(),
+            'plazo_dias_bl' => 180,
+        ])->assertForbidden();
         $this->actingAs($user)->delete(route('payables.destroy', $payable))->assertForbidden();
     }
 

@@ -128,7 +128,7 @@
 
     <div class="footer">
         <p>{{ config('app.name') }} · Reporte generado el {{ now()->format('d/m/Y H:i') }} · Montos en USD.</p>
-        <p>La próxima fecha es un recordatorio mensual calculado desde la primera fecha de pago: se mueve un mes por cada abono normal y se anula al saldar o cancelar. La prima no mueve la fecha. No genera mora ni intereses.</p>
+        <p>La próxima fecha es un recordatorio mensual o trimestral calculado desde la primera fecha de pago: se mueve uno o tres meses por cada abono normal y se anula al saldar o cancelar. La prima no mueve la fecha. Las obligaciones con anticipo y BL usan un vencimiento único. No genera mora ni intereses.</p>
     </div>
 </body>
 </html>

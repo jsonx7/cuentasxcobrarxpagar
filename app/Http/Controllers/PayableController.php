@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PayablePaymentType;
+use App\Enums\PayableReminderFrequency;
 use App\Enums\PayableStatus;
 use App\Enums\PaymentMethod;
 use App\Http\Requests\StorePayableRequest;
@@ -135,6 +137,8 @@ class PayableController extends Controller
     {
         return view('payables.create', [
             'suppliers' => Supplier::query()->active()->orderBy('nombre')->get(),
+            'tiposPago' => PayablePaymentType::options(),
+            'frecuencias' => PayableReminderFrequency::options(),
         ]);
     }
 
@@ -158,7 +162,30 @@ class PayableController extends Controller
         return view('payables.show', [
             'payable' => $payable,
             'metodosPago' => PaymentMethod::options(),
+            'frecuencias' => PayableReminderFrequency::options(),
         ]);
+    }
+
+    public function registerBl(Request $request, Payable $payable, PayableService $service): RedirectResponse
+    {
+        $data = $request->validate([
+            'fecha_bl' => ['required', 'date', 'before_or_equal:today'],
+            'plazo_dias_bl' => ['required', 'integer', 'min:1', 'max:3650'],
+        ], [
+            'fecha_bl.required' => 'Indica la fecha del BL.',
+            'fecha_bl.date' => 'La fecha del BL no es válida.',
+            'fecha_bl.before_or_equal' => 'La fecha del BL no puede ser futura.',
+            'plazo_dias_bl.required' => 'Indica el plazo en días desde el BL.',
+            'plazo_dias_bl.integer' => 'El plazo desde el BL debe expresarse en días.',
+            'plazo_dias_bl.min' => 'El plazo desde el BL debe ser de al menos un día.',
+            'plazo_dias_bl.max' => 'El plazo desde el BL no puede superar los 3650 días.',
+        ]);
+
+        $service->registerBl($payable, $data);
+
+        return redirect()
+            ->route('payables.show', $payable)
+            ->with('success', 'BL registrado. El vencimiento fue calculado con el plazo indicado.');
     }
 
     public function pdf(Payable $payable): Response

@@ -185,7 +185,7 @@
                                 </td>
                                 <td class="px-5 py-4 text-slate-700">{{ $payable->concepto }}</td>
                                 <td class="px-5 py-4 text-slate-500">{{ $payable->fecha_emision?->format('d/m/Y') ?? '—' }}</td>
-                                <td class="px-5 py-4 text-slate-500">{{ $payable->fecha_proxima_pago?->format('d/m/Y') ?? '—' }}</td>
+                                <td class="px-5 py-4 text-slate-500">{{ $payable->estaEnEsperaDeBl() ? 'En espera de BL' : ($payable->fecha_proxima_pago?->format('d/m/Y') ?? '—') }}</td>
                                 <td class="px-5 py-4 text-right text-slate-700"><x-money :value="$payable->monto" /></td>
                                 <td class="px-5 py-4 text-right text-emerald-600"><x-money :value="$payable->total_pagado" /></td>
                                 <td class="px-5 py-4 text-right font-medium text-slate-800"><x-money :value="$payable->saldo_pendiente" /></td>

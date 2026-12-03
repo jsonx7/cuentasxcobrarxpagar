@@ -138,7 +138,7 @@
                             <td class="px-5 py-3 font-medium text-indigo-600">{{ $payable->codigo }}</td>
                             <td class="px-5 py-3 text-slate-800">{{ $payable->supplier->nombre }}</td>
                             <td class="px-5 py-3 text-slate-500">{{ $payable->concepto }}</td>
-                            <td class="px-5 py-3 text-slate-500">{{ $payable->fecha_proxima_pago?->format('d/m/Y') ?? '—' }}</td>
+                            <td class="px-5 py-3 text-slate-500">{{ $payable->estaEnEsperaDeBl() ? 'En espera de BL' : ($payable->fecha_proxima_pago?->format('d/m/Y') ?? '—') }}</td>
                             <td class="px-5 py-3 text-right text-slate-700"><x-money :value="$payable->monto" /></td>
                             <td class="px-5 py-3 text-right text-slate-500"><x-money :value="$payable->total_pagado" /></td>
                             <td class="px-5 py-3 text-right font-medium text-rose-600"><x-money :value="$payable->saldo_pendiente" /></td>

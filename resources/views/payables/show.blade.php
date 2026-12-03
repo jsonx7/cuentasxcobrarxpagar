@@ -29,6 +29,42 @@
                     </button>
                 @endif
 
+                @if ($user?->canWrite() && $payable->estaEnEsperaDeBl() && ! $payable->isCancelado() && ! $payable->isPagado())
+                    <div x-data="{ openBl: false }">
+                        <button type="button" @click="openBl = true" class="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-800 transition hover:bg-amber-100">
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            Registrar BL
+                        </button>
+
+                        <div x-show="openBl" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+                            <div class="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" @click="openBl = false"></div>
+                            <div class="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                                <h3 class="text-lg font-semibold text-slate-900">Registrar BL</h3>
+                                <p class="mt-1 text-sm text-slate-500">Al registrar el BL se calculará el vencimiento único de la obligación {{ $payable->codigo }}.</p>
+                                <form method="POST" action="{{ route('payables.bl', $payable) }}" class="mt-5 space-y-4">
+                                    @csrf
+                                    <div>
+                                        <label for="fecha_bl" class="block text-sm font-medium text-slate-700">Fecha del BL <span class="text-rose-500">*</span></label>
+                                        <input id="fecha_bl" name="fecha_bl" type="date" required value="{{ old('fecha_bl', now()->toDateString()) }}"
+                                            class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                                        @error('fecha_bl')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                                    </div>
+                                    <div>
+                                        <label for="plazo_dias_bl_modal" class="block text-sm font-medium text-slate-700">Plazo desde el BL (días) <span class="text-rose-500">*</span></label>
+                                        <input id="plazo_dias_bl_modal" name="plazo_dias_bl" type="number" min="1" max="3650" required value="{{ old('plazo_dias_bl', $payable->plazo_dias_bl ?? 180) }}"
+                                            class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                                        @error('plazo_dias_bl')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                                    </div>
+                                    <div class="flex justify-end gap-2">
+                                        <button type="button" @click="openBl = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Volver</button>
+                                        <button type="submit" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">Registrar BL</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
                 @if ($user?->canWrite() && ! $payable->isCancelado() && ! $payable->isPagado())
                     <div x-data="{ open: false }">
                         <button type="button" @click="open = true" class="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-4 py-2.5 text-sm font-medium text-amber-700 transition hover:bg-amber-50">Cancelar obligación</button>
@@ -85,7 +121,13 @@
                         </div>
                         <div class="col-span-2 sm:col-span-1">
                             <p class="text-xs uppercase tracking-wide text-slate-400">Próximo pago</p>
-                            <p class="mt-1 font-semibold text-white">{{ $payable->fecha_proxima_pago?->format('d/m/Y') ?? '—' }}</p>
+                            <p class="mt-1 font-semibold text-white">
+                                @if ($payable->estaEnEsperaDeBl())
+                                    En espera de BL
+                                @else
+                                    {{ $payable->fecha_proxima_pago?->format('d/m/Y') ?? '—' }}
+                                @endif
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -98,7 +140,15 @@
                         <div class="flex justify-between gap-4"><dt class="text-slate-500">Proveedor</dt><dd class="font-medium text-slate-800">{{ $payable->supplier->nombre }}</dd></div>
                         <div class="flex justify-between gap-4"><dt class="text-slate-500">Concepto</dt><dd class="text-right font-medium text-slate-800">{{ $payable->concepto }}</dd></div>
                         <div class="flex justify-between gap-4"><dt class="text-slate-500">Fecha de emisión</dt><dd class="font-medium text-slate-800">{{ $payable->fecha_emision?->format('d/m/Y') }}</dd></div>
-                        <div class="flex justify-between gap-4"><dt class="text-slate-500">Primera fecha de pago</dt><dd class="font-medium text-slate-800">{{ $payable->fecha_primer_pago?->format('d/m/Y') ?? '—' }}</dd></div>
+                        <div class="flex justify-between gap-4"><dt class="text-slate-500">Tipo de pago</dt><dd class="font-medium text-slate-800">{{ $payable->tipo_pago?->label() ?? 'Crédito normal' }}</dd></div>
+                        @if ($payable->isAnticipoBl())
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">Fecha del BL</dt><dd class="font-medium text-slate-800">{{ $payable->fecha_bl?->format('d/m/Y') ?? 'En espera' }}</dd></div>
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">Plazo desde el BL</dt><dd class="font-medium text-slate-800">{{ $payable->plazo_dias_bl }} días</dd></div>
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">Vencimiento</dt><dd class="font-medium text-slate-800">{{ $payable->fecha_vencimiento?->format('d/m/Y') ?? '—' }}</dd></div>
+                        @else
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">Primera fecha de pago</dt><dd class="font-medium text-slate-800">{{ $payable->fecha_primer_pago?->format('d/m/Y') ?? '—' }}</dd></div>
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">Frecuencia del recordatorio</dt><dd class="font-medium text-slate-800">{{ $payable->frecuencia_recordatorio?->label() ?? 'Mensual' }}</dd></div>
+                        @endif
                         <div class="flex justify-between gap-4"><dt class="text-slate-500">Registrado por</dt><dd class="font-medium text-slate-800">{{ $payable->creator?->name ?? '—' }}</dd></div>
                     </dl>
                 </div>
@@ -112,9 +162,21 @@
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Próxima fecha de pago</h3>
-                        <p class="mt-1 text-xs text-slate-400">Cada abono mueve el recordatorio un mes. La prima es un anticipo y no lo mueve. Sin intereses ni mora.</p>
+                        <p class="mt-1 text-xs text-slate-400">
+                            @if ($payable->estaEnEsperaDeBl())
+                                La obligación está en espera de BL. Al registrarlo se calculará un vencimiento único con el plazo indicado.
+                            @elseif ($payable->isAnticipoBl())
+                                Vencimiento único: fecha del BL más {{ $payable->plazo_dias_bl }} días. Los abonos no mueven la fecha. Sin intereses ni mora.
+                            @else
+                                Cada abono mueve el recordatorio {{ $payable->frecuencia_recordatorio?->months() === 3 ? 'tres meses' : 'un mes' }}. La prima es un anticipo y no lo mueve. Sin intereses ni mora.
+                            @endif
+                        </p>
                     </div>
-                    @if ($payable->fecha_proxima_pago)
+                    @if ($payable->estaEnEsperaDeBl())
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-200">
+                            En espera de BL
+                        </span>
+                    @elseif ($payable->fecha_proxima_pago)
                         <span @class([
                             'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset',
                             'bg-rose-50 text-rose-700 ring-rose-200' => $payable->recordatorio_vencido,

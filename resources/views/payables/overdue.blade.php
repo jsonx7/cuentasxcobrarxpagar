@@ -2,7 +2,7 @@
 
 @section('title', 'Pagos vencidos')
 @section('heading', 'Pagos vencidos')
-@section('subheading', 'Recordatorios mensuales vencidos al '.\Illuminate\Support\Carbon::today()->format('d/m/Y').'. Solo recordatorio: sin mora ni intereses.')
+@section('subheading', 'Recordatorios mensuales o trimestrales vencidos al '.\Illuminate\Support\Carbon::today()->format('d/m/Y').'. Solo recordatorio: sin mora ni intereses.')
 
 @section('content')
     @php($user = auth()->user())

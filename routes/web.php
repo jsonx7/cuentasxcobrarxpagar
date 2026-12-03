@@ -156,6 +156,9 @@ Route::middleware('auth')->group(function () {
         Route::post('cuentas-por-pagar/{payable}/cancelar', [PayableController::class, 'cancel'])
             ->name('payables.cancel')
             ->whereNumber('payable');
+        Route::post('cuentas-por-pagar/{payable}/bl', [PayableController::class, 'registerBl'])
+            ->name('payables.bl')
+            ->whereNumber('payable');
         Route::post('cuentas-por-pagar/{payable}/pagos', [PayablePaymentController::class, 'store'])
             ->name('payable-payments.store')
             ->whereNumber('payable');

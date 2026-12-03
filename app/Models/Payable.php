@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\PayablePaymentType;
+use App\Enums\PayableReminderFrequency;
 use App\Enums\PayableStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,7 +15,8 @@ use Illuminate\Support\Carbon;
 
 #[Fillable([
     'codigo', 'supplier_id', 'concepto', 'monto', 'fecha_emision',
-    'fecha_vencimiento', 'fecha_primer_pago', 'estado', 'observaciones', 'created_by',
+    'fecha_vencimiento', 'tipo_pago', 'frecuencia_recordatorio', 'fecha_bl',
+    'plazo_dias_bl', 'fecha_primer_pago', 'estado', 'observaciones', 'created_by',
 ])]
 class Payable extends Model
 {
@@ -28,6 +31,10 @@ class Payable extends Model
             'monto' => 'decimal:2',
             'fecha_emision' => 'date',
             'fecha_vencimiento' => 'date',
+            'tipo_pago' => PayablePaymentType::class,
+            'frecuencia_recordatorio' => PayableReminderFrequency::class,
+            'fecha_bl' => 'date',
+            'plazo_dias_bl' => 'integer',
             'fecha_primer_pago' => 'date',
             'estado' => PayableStatus::class,
         ];
@@ -104,17 +111,43 @@ class Payable extends Model
         return (int) $this->payments()->where('es_prima', false)->count();
     }
 
+    public function isAnticipoBl(): bool
+    {
+        return $this->tipo_pago === PayablePaymentType::AnticipoBl;
+    }
+
     /**
-     * Próxima fecha recordatorio: un mes por cada abono desde la fecha inicial,
-     * anclada al día del primer pago (equivalente a EDATE).
+     * La obligación con BL todavía no tiene una fecha de vencimiento definitiva.
+     */
+    public function estaEnEsperaDeBl(): bool
+    {
+        return $this->isAnticipoBl() && ! $this->fecha_bl;
+    }
+
+    /**
+     * Próxima fecha recordatorio.
+     *
+     * En obligaciones normales avanza uno o tres meses por cada abono normal,
+     * anclada al día del primer pago (equivalente a EDATE). En obligaciones con
+     * BL existe un único vencimiento calculado al registrar el documento.
      */
     public function getFechaProximaPagoAttribute(): ?Carbon
     {
-        if ($this->isPagado() || $this->isCancelado() || ! $this->fecha_primer_pago) {
+        if ($this->isPagado() || $this->isCancelado()) {
             return null;
         }
 
-        return $this->fecha_primer_pago->copy()->addMonthsNoOverflow($this->abonos_registrados);
+        if ($this->isAnticipoBl()) {
+            return $this->fecha_bl ? $this->fecha_vencimiento?->copy() : null;
+        }
+
+        if (! $this->fecha_primer_pago) {
+            return null;
+        }
+
+        $meses = ($this->frecuencia_recordatorio ?? PayableReminderFrequency::Mensual)->months();
+
+        return $this->fecha_primer_pago->copy()->addMonthsNoOverflow($this->abonos_registrados * $meses);
     }
 
     public function getRecordatorioVencidoAttribute(): bool

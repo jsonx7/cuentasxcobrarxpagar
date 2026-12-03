@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Enums\PayablePaymentType;
+use App\Enums\PayableReminderFrequency;
 use App\Enums\PayableStatus;
 use App\Models\Payable;
 use App\Models\Supplier;
@@ -26,6 +28,10 @@ class PayableFactory extends Factory
             'monto' => 500,
             'fecha_emision' => '2026-01-01',
             'fecha_vencimiento' => '2026-01-15',
+            'tipo_pago' => PayablePaymentType::Normal,
+            'frecuencia_recordatorio' => PayableReminderFrequency::Mensual,
+            'fecha_bl' => null,
+            'plazo_dias_bl' => 180,
             'fecha_primer_pago' => '2026-01-15',
             'estado' => PayableStatus::Pendiente,
             'observaciones' => null,

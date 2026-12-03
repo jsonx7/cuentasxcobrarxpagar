@@ -2,7 +2,7 @@
 
 @section('title', 'Próximos pagos')
 @section('heading', 'Próximos pagos')
-@section('subheading', 'Recordatorios mensuales pendientes al '.\Illuminate\Support\Carbon::today()->format('d/m/Y').'. Solo recordatorio: sin mora ni intereses.')
+@section('subheading', 'Recordatorios mensuales o trimestrales pendientes al '.\Illuminate\Support\Carbon::today()->format('d/m/Y').'. Solo recordatorio: sin mora ni intereses.')
 
 @section('content')
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

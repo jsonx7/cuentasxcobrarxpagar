@@ -136,7 +136,7 @@
                     <td>{{ $payable->codigo }}</td>
                     <td>{{ $payable->supplier->nombre }}</td>
                     <td>{{ $payable->concepto }}</td>
-                    <td>{{ $payable->fecha_proxima_pago?->format('d/m/Y') ?? '—' }}</td>
+                    <td>{{ $payable->estaEnEsperaDeBl() ? 'En espera de BL' : ($payable->fecha_proxima_pago?->format('d/m/Y') ?? '—') }}</td>
                     <td class="right">${{ number_format((float) $payable->monto, 2) }}</td>
                     <td class="right">${{ number_format($payable->total_pagado, 2) }}</td>
                     <td class="right">${{ number_format($payable->saldo_pendiente, 2) }}</td>

@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\PayablePaymentType;
+use App\Enums\PayableReminderFrequency;
 use App\Enums\PayableStatus;
 use App\Enums\PaymentMethod;
 use App\Models\Payable;
@@ -24,7 +26,23 @@ class PayableService
     {
         return DB::transaction(function () use ($data, $user) {
             $fechaEmision = Carbon::parse($data['fecha_emision'] ?? today());
-            $fechaPrimerPago = Carbon::parse($data['fecha_primer_pago'] ?? $data['fecha_vencimiento']);
+            $tipoPago = PayablePaymentType::tryFrom((string) ($data['tipo_pago'] ?? PayablePaymentType::Normal->value))
+                ?? PayablePaymentType::Normal;
+            $frecuencia = PayableReminderFrequency::tryFrom((string) ($data['frecuencia_recordatorio'] ?? PayableReminderFrequency::Mensual->value))
+                ?? PayableReminderFrequency::Mensual;
+
+            if ($tipoPago === PayablePaymentType::AnticipoBl) {
+                $fechaPrimerPago = filled($data['fecha_primer_pago'] ?? null)
+                    ? Carbon::parse($data['fecha_primer_pago'])
+                    : null;
+                $fechaVencimiento = filled($data['fecha_vencimiento'] ?? null)
+                    ? Carbon::parse($data['fecha_vencimiento'])
+                    : null;
+            } else {
+                $fechaPrimerPago = Carbon::parse($data['fecha_primer_pago'] ?? $data['fecha_vencimiento']);
+                $fechaVencimiento = Carbon::parse($data['fecha_vencimiento'] ?? $fechaPrimerPago);
+            }
+
             $codigo = filled($data['codigo'] ?? null)
                 ? strtoupper(trim((string) $data['codigo']))
                 : $this->codes->next($fechaEmision->year);
@@ -35,8 +53,12 @@ class PayableService
                 'concepto' => $data['concepto'],
                 'monto' => round((float) $data['monto'], 2),
                 'fecha_emision' => $fechaEmision->toDateString(),
-                'fecha_vencimiento' => $fechaPrimerPago->toDateString(),
-                'fecha_primer_pago' => $fechaPrimerPago->toDateString(),
+                'fecha_vencimiento' => $fechaVencimiento?->toDateString(),
+                'tipo_pago' => $tipoPago->value,
+                'frecuencia_recordatorio' => $frecuencia->value,
+                'fecha_bl' => null,
+                'plazo_dias_bl' => (int) ($data['plazo_dias_bl'] ?? 180),
+                'fecha_primer_pago' => $fechaPrimerPago?->toDateString(),
                 'estado' => PayableStatus::Pendiente->value,
                 'observaciones' => $data['observaciones'] ?? null,
                 'created_by' => $user?->id,
@@ -113,6 +135,58 @@ class PayableService
             $this->syncStatus($payable);
 
             return $payment;
+        });
+    }
+
+    /**
+     * Registra el BL de una obligación con anticipo. El vencimiento es único:
+     * fecha del BL más el plazo en días.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function registerBl(Payable $payable, array $data): Payable
+    {
+        return DB::transaction(function () use ($payable, $data) {
+            /** @var Payable $payable */
+            $payable = Payable::query()->whereKey($payable->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! $payable->isAnticipoBl()) {
+                throw ValidationException::withMessages([
+                    'fecha_bl' => 'Solo las obligaciones con anticipo y BL pueden registrar el documento.',
+                ]);
+            }
+
+            if ($payable->fecha_bl) {
+                throw ValidationException::withMessages([
+                    'fecha_bl' => 'Esta obligación ya tiene un BL registrado.',
+                ]);
+            }
+
+            if ($payable->isCancelado() || $payable->isPagado()) {
+                throw ValidationException::withMessages([
+                    'fecha_bl' => 'No se puede registrar el BL de una obligación cerrada.',
+                ]);
+            }
+
+            $fechaBl = Carbon::parse($data['fecha_bl']);
+            $plazo = (int) ($data['plazo_dias_bl'] ?? $payable->plazo_dias_bl ?? 180);
+
+            if ($plazo < 1) {
+                throw ValidationException::withMessages([
+                    'plazo_dias_bl' => 'El plazo desde el BL debe ser de al menos un día.',
+                ]);
+            }
+
+            $fechaVencimiento = $fechaBl->copy()->addDays($plazo);
+
+            $payable->update([
+                'fecha_bl' => $fechaBl->toDateString(),
+                'plazo_dias_bl' => $plazo,
+                'fecha_vencimiento' => $fechaVencimiento->toDateString(),
+                'fecha_primer_pago' => $fechaVencimiento->toDateString(),
+            ]);
+
+            return $payable->refresh();
         });
     }
 

@@ -218,7 +218,7 @@
                             </a>
                         @endif
                     </div>
-                    <p class="text-xs text-slate-500">Recordatorios mensuales de cuentas por pagar. Solo recordatorio, sin mora ni intereses.</p>
+                    <p class="text-xs text-slate-500">Recordatorios mensuales o trimestrales de cuentas por pagar. Solo recordatorio, sin mora ni intereses.</p>
                 </div>
                 <a href="{{ route('payables.upcoming') }}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Ver reporte</a>
             </div>
@@ -247,7 +247,7 @@
                                         <a href="{{ route('payables.show', $payable) }}" class="font-semibold text-indigo-600 hover:text-indigo-700">{{ $payable->codigo }}</a>
                                     </td>
                                     <td class="px-5 py-3 font-medium text-slate-800">{{ $payable->supplier->nombre }}</td>
-                                    <td class="px-5 py-3 text-slate-500">{{ $payable->fecha_proxima_pago?->format('d/m/Y') ?? '—' }}</td>
+                                    <td class="px-5 py-3 text-slate-500">{{ $payable->estaEnEsperaDeBl() ? 'En espera de BL' : ($payable->fecha_proxima_pago?->format('d/m/Y') ?? '—') }}</td>
                                     <td class="px-5 py-3 text-right text-slate-500"><x-money :value="$payable->monto" /></td>
                                     <td class="px-5 py-3 text-right font-medium text-slate-800"><x-money :value="$payable->saldo_pendiente" /></td>
                                     <td class="px-5 py-3"><x-status-badge :status="$payable->estado" /></td>

@@ -128,7 +128,13 @@
                                     <p class="text-xs text-slate-400">{{ $payable->supplier->documento ?: 'Sin '.$payable->supplier->tipo_documento }}</p>
                                 </td>
                                 <td class="px-5 py-3 text-slate-600">{{ $payable->concepto }}</td>
-                                <td class="whitespace-nowrap px-5 py-3 text-slate-600">{{ $payable->fecha_proxima_pago?->format('d/m/Y') ?? '—' }}</td>
+                                <td class="whitespace-nowrap px-5 py-3 text-slate-600">
+                                    @if ($payable->estaEnEsperaDeBl())
+                                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-200">En espera de BL</span>
+                                    @else
+                                        {{ $payable->fecha_proxima_pago?->format('d/m/Y') ?? '—' }}
+                                    @endif
+                                </td>
                                 <td class="px-5 py-3 text-right font-medium text-slate-800"><x-money :value="$payable->monto" /></td>
                                 <td class="px-5 py-3 text-right text-slate-500"><x-money :value="$payable->total_pagado" /></td>
                                 <td class="px-5 py-3 text-right font-medium text-rose-600"><x-money :value="$payable->saldo_pendiente" /></td>
