@@ -43,6 +43,15 @@ class Supplier extends Model
         return $this->tipo?->isJuridica() ? 'NIT' : 'DUI';
     }
 
+    public function getInicialesAttribute(): string
+    {
+        return collect(explode(' ', trim($this->nombre)))
+            ->filter()
+            ->take(2)
+            ->map(fn (string $part) => mb_strtoupper(mb_substr($part, 0, 1)))
+            ->implode('');
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('activo', true);

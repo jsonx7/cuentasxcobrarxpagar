@@ -71,7 +71,9 @@
                     <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <tr>
                             <th class="px-5 py-3">Proveedor</th>
-                            <th class="px-5 py-3">Documento</th>
+                            <th class="px-5 py-3">Tipo</th>
+                            <th class="px-5 py-3">DUI</th>
+                            <th class="px-5 py-3">NIT</th>
                             <th class="px-5 py-3 text-center">Obligaciones</th>
                             <th class="px-5 py-3 text-right">Saldo</th>
                             <th class="px-5 py-3">Estado</th>
@@ -88,7 +90,7 @@
                                 <td class="px-5 py-4">
                                     <div class="flex items-center gap-3">
                                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-600/10">
-                                            {{ \Illuminate\Support\Str::of($supplier->nombre)->substr(0, 2)->upper() }}
+                                            {{ $supplier->iniciales }}
                                         </span>
                                         <div class="min-w-0">
                                             <a href="{{ route('suppliers.show', $supplier) }}" class="block truncate font-medium text-slate-800 hover:text-indigo-600">{{ $supplier->nombre }}</a>
@@ -96,7 +98,15 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="px-5 py-4 font-mono text-xs text-slate-500">{{ $supplier->tipo?->isJuridica() ? ($supplier->nit ?: '—') : ($supplier->dui ?: '—') }}</td>
+                                <td class="px-5 py-4">
+                                    @if ($supplier->tipo?->isJuridica())
+                                        <span class="inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-600/20">Persona jurídica</span>
+                                    @else
+                                        <span class="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700 ring-1 ring-inset ring-sky-600/20">Persona natural</span>
+                                    @endif
+                                </td>
+                                <td class="px-5 py-4 font-mono text-xs text-slate-500">{{ $supplier->dui ?: '—' }}</td>
+                                <td class="px-5 py-4 font-mono text-xs text-slate-500">{{ $supplier->nit ?: '—' }}</td>
                                 <td class="px-5 py-4 text-center">
                                     <span class="inline-flex min-w-7 items-center justify-center rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">{{ $obligaciones }}</span>
                                 </td>
