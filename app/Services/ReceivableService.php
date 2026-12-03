@@ -85,7 +85,7 @@ class ReceivableService
     }
 
     /**
-     * Crea una cuenta con pagos irregulares: sin plan de amortización, sin
+     * Crea una cuenta con pagos flexibles: sin plan de amortización, sin
      * intereses ordinarios y con una única cuota interna en la fecha de
      * vencimiento para calcular la mora y registrar los abonos.
      *

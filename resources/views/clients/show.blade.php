@@ -182,7 +182,7 @@
                                     <a href="{{ route('receivables.show', $receivable) }}" class="font-semibold text-indigo-600 hover:text-indigo-700">{{ $receivable->codigo }}</a>
                                 </td>
                                 <td class="px-5 py-4 text-slate-500">{{ $receivable->fecha_desembolso?->format('d/m/Y') ?? '—' }}</td>
-                                <td class="px-5 py-4 text-slate-500">{{ $receivable->isIrregular() ? $receivable->plazo.' mes(es) · Pagos irregulares' : $receivable->plazo.' cuota(s) · '.$receivable->frecuencia->shortLabel() }}</td>
+                                <td class="px-5 py-4 text-slate-500">{{ $receivable->isIrregular() ? $receivable->plazo.' mes(es) · Pagos Flexibles' : $receivable->plazo.' cuota(s) · '.$receivable->frecuencia->shortLabel() }}</td>
                                 <td class="px-5 py-4 text-right text-slate-700"><x-money :value="$receivable->monto" /></td>
                                 <td class="px-5 py-4 text-right text-slate-700"><x-money :value="$receivable->total_a_pagar" /></td>
                                 <td class="px-5 py-4 text-right text-emerald-600"><x-money :value="$receivable->total_pagado" /></td>

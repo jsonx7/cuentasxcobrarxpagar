@@ -105,7 +105,7 @@
                                     <p class="font-medium text-slate-800">{{ $receivable->client->nombre }}</p>
                                     <p class="text-xs text-slate-400">{{ $receivable->client->dui ?? $receivable->client->nit ?? '—' }}</p>
                                 </td>
-                                <td class="px-5 py-3 text-slate-500">{{ $receivable->isIrregular() ? 'Pagos irregulares' : $receivable->frecuencia->label() }}</td>
+                                <td class="px-5 py-3 text-slate-500">{{ $receivable->isIrregular() ? 'Pagos Flexibles' : $receivable->frecuencia->label() }}</td>
                                 <td class="px-5 py-3 text-right font-medium text-slate-800"><x-money :value="$receivable->total_a_pagar" /></td>
                                 <td class="px-5 py-3 text-right text-slate-500"><x-money :value="$receivable->total_pagado" /></td>
                                 <td class="px-5 py-3 text-right font-medium text-emerald-600"><x-money :value="$receivable->saldo_pendiente" /></td>

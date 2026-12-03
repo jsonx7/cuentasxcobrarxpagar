@@ -152,7 +152,7 @@ class ReceivableController extends Controller
         abort_if(
             $receivable->isIrregular(),
             404,
-            'Las cuentas con pagos irregulares no generan un plan de pagos en PDF.'
+            'Las cuentas con pagos flexibles no generan un plan de pagos en PDF.'
         );
 
         $receivable->load(['client', 'creator', 'installments']);

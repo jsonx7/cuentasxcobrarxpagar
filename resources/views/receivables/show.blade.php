@@ -83,7 +83,7 @@
                         <p class="mt-1 text-sm text-slate-400">
                             {{ $receivable->client->nombre }} ·
                             @if ($esIrregular)
-                                Pagos irregulares · vence {{ $fechaVencimiento?->format('d/m/Y') }}
+                                Pagos Flexibles · vence {{ $fechaVencimiento?->format('d/m/Y') }}
                             @else
                                 {{ $receivable->frecuencia->label() }} · {{ $receivable->plazo }} cuota(s)
                             @endif

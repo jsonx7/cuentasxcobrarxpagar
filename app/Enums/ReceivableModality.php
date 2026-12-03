@@ -11,7 +11,7 @@ enum ReceivableModality: string
     {
         return match ($this) {
             self::Plan => 'Plan de pagos',
-            self::Irregular => 'Pagos irregulares',
+            self::Irregular => 'Pagos Flexibles',
         };
     }
 

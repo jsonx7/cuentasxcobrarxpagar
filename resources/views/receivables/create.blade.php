@@ -180,9 +180,11 @@
                     </section>
 
                     <section x-show="isIrregular" x-cloak class="rounded-2xl border border-amber-200 bg-amber-50 p-5 shadow-sm">
-                        <h2 class="text-sm font-semibold text-amber-900">Cuenta con pagos irregulares</h2>
+                        <h2 class="text-sm font-semibold text-amber-900">Pagos Flexibles
+
+</h2>
                         <p class="mt-1 text-xs leading-relaxed text-amber-800">
-                            No se genera un plan de cuotas. El cliente puede abonar cuando lo desee; la mora se calcula únicamente después de la fecha de vencimiento con la fórmula del Excel y la tasa mensual indicada.
+                            Esta modalidad permite registrar abonos en diferentes fechas y por montos variables, sin generar cuotas programadas. El sistema mantiene el control del saldo pendiente y calcula los intereses por mora únicamente cuando se supera la fecha de vencimiento, utilizando la fórmula y la tasa mensual definidas.
                         </p>
                         <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                             <div class="rounded-xl bg-white/70 px-4 py-3">

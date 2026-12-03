@@ -52,7 +52,7 @@
             <tr>
                 <td>
                     <span class="brand">CR</span>
-                    <h1 style="margin-top: 8px;">{{ $receivable->isIrregular() ? 'Contrato de pagos irregulares' : 'Plan de pagos' }}</h1>
+                    <h1 style="margin-top: 8px;">{{ $receivable->isIrregular() ? 'Contrato de pagos flexibles' : 'Plan de pagos' }}</h1>
                     <p class="muted">{{ config('app.name') }}</p>
                 </td>
                 <td class="code">
@@ -125,7 +125,7 @@
                 <span class="title">{{ $receivable->isIrregular() ? 'Plazo referencial' : 'Plazo / frecuencia' }}</span>
                 <span class="value">
                     @if ($receivable->isIrregular())
-                        {{ $receivable->plazo }} mes(es) · Pagos irregulares
+                        {{ $receivable->plazo }} mes(es) · Pagos Flexibles
                     @else
                         {{ $receivable->plazo }} cuota(s) · {{ $receivable->frecuencia->shortLabel() }}
                     @endif
@@ -146,7 +146,7 @@
 
     @if ($receivable->isIrregular())
         <div class="section box">
-            <h2>Pagos irregulares</h2>
+            <h2>Pagos Flexibles</h2>
             <p class="muted">
                 Este contrato no genera un plan de cuotas. El total a pagar es el monto del contrato y el cliente puede
                 abonar cuando lo desee. La mora se calcula a partir del {{ ($receivable->fecha_vencimiento ?? $receivable->fecha_primer_pago)?->format('d/m/Y') }}

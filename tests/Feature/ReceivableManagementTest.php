@@ -286,7 +286,7 @@ class ReceivableManagementTest extends TestCase
             'plazo' => 6,
             'fecha_desembolso' => '2026-01-01',
             'fecha_vencimiento' => '2026-07-01',
-            'observaciones' => 'Cuenta con pagos irregulares',
+            'observaciones' => 'Cuenta con pagos flexibles',
         ]);
 
         $receivable = Receivable::query()->firstOrFail();
@@ -309,7 +309,7 @@ class ReceivableManagementTest extends TestCase
 
         $this->actingAs($admin)->get(route('receivables.show', $receivable))
             ->assertOk()
-            ->assertSee('Pagos irregulares')
+            ->assertSee('Pagos Flexibles')
             ->assertSee('Sin intereses ordinarios')
             ->assertDontSee('Plan de pagos')
             ->assertDontSee('Contrato en PDF')

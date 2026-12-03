@@ -90,7 +90,7 @@
                     <span class="label">Contrato</span>
                     <span class="value">
                         {{ $receivable->fecha_desembolso?->format('d/m/Y') }} ·
-                        {{ $receivable->isIrregular() ? 'Pagos irregulares' : $receivable->plazo.' cuota(s)' }}
+                        {{ $receivable->isIrregular() ? 'Pagos Flexibles' : $receivable->plazo.' cuota(s)' }}
                     </span>
                 </td>
                 <td width="18%">

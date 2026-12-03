@@ -84,7 +84,7 @@
                             </td>
                             <td class="px-5 py-3">
                                 <p class="font-medium text-slate-800">{{ $cuota->receivable->client->nombre }}</p>
-                                <p class="text-xs text-slate-400">{{ $cuota->receivable->isIrregular() ? 'Pagos irregulares' : $cuota->receivable->frecuencia->label() }}</p>
+                                <p class="text-xs text-slate-400">{{ $cuota->receivable->isIrregular() ? 'Pagos Flexibles' : $cuota->receivable->frecuencia->label() }}</p>
                             </td>
                             <td class="px-5 py-3 text-center text-slate-600">{{ $cuota->receivable->isIrregular() ? 'Vencimiento' : $cuota->numero }}</td>
                             <td class="whitespace-nowrap px-5 py-3 font-medium text-indigo-600">{{ $cuota->fecha_vencimiento?->format('d/m/Y') }}</td>
