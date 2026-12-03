@@ -30,7 +30,7 @@
                                 class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20">
                                 <option value="">Selecciona un proveedor…</option>
                                 @foreach ($suppliers as $supplier)
-                                    <option value="{{ $supplier->id }}" @selected(old('supplier_id') === (string) $supplier->id)>{{ $supplier->nombre }} — {{ $supplier->nit ?: 'Sin NIT' }}</option>
+                                    <option value="{{ $supplier->id }}" @selected(old('supplier_id') === (string) $supplier->id)>{{ $supplier->nombre }} — {{ $supplier->documento ?: 'Sin '.$supplier->tipo_documento }}</option>
                                 @endforeach
                             </select>
                             <x-input-error name="supplier_id" />

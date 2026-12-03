@@ -77,8 +77,8 @@
                     <span class="value">{{ $payable->supplier->nombre }}</span>
                 </td>
                 <td width="14%">
-                    <span class="label">NIT</span>
-                    <span class="value">{{ $payable->supplier->nit ?: '—' }}</span>
+                    <span class="label">{{ $payable->supplier->tipo_documento }}</span>
+                    <span class="value">{{ $payable->supplier->documento ?: '—' }}</span>
                 </td>
                 <td width="18%">
                     <span class="label">Concepto</span>

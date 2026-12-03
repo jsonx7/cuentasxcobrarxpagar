@@ -84,7 +84,7 @@
                             </td>
                             <td class="px-5 py-3">
                                 <p class="font-medium text-slate-800">{{ $payable->supplier->nombre }}</p>
-                                <p class="text-xs text-slate-400">{{ $payable->supplier->nit ?: 'Sin NIT' }}</p>
+                                <p class="text-xs text-slate-400">{{ $payable->supplier->documento ?: 'Sin '.$payable->supplier->tipo_documento }}</p>
                             </td>
                             <td class="px-5 py-3 text-slate-600">{{ $payable->concepto }}</td>
                             <td class="whitespace-nowrap px-5 py-3 font-medium text-indigo-600">{{ $payable->fecha_proxima_pago->format('d/m/Y') }}</td>

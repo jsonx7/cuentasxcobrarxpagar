@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\PayableStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\SupplierType;
 use App\Enums\UserRole;
 use App\Models\Payable;
 use App\Models\Supplier;
@@ -31,9 +32,11 @@ class PayableManagementTest extends TestCase
         $admin = User::factory()->admin()->create();
 
         $response = $this->actingAs($admin)->post(route('suppliers.store'), [
+            'tipo' => SupplierType::Juridica->value,
             'nombre' => 'Distribuidora Central',
             'nit' => '0615-987654-321-1',
-            'contacto' => 'María López',
+            'nrc' => '123456-7',
+            'representante_legal' => 'María López',
             'telefono' => '2222-2222',
             'email' => 'ventas@example.com',
             'activo' => '1',
@@ -42,13 +45,16 @@ class PayableManagementTest extends TestCase
         $supplier = Supplier::query()->firstOrFail();
 
         $response->assertRedirect(route('suppliers.show', $supplier));
+        $this->assertSame(SupplierType::Juridica, $supplier->tipo);
         $this->assertSame('0615-987654-321-1', $supplier->nit);
         $this->assertTrue($supplier->activo);
 
         $this->actingAs($admin)->put(route('suppliers.update', $supplier), [
+            'tipo' => SupplierType::Juridica->value,
             'nombre' => 'Distribuidora Actualizada',
             'nit' => '0615-987654-321-1',
-            'contacto' => 'Otro Contacto',
+            'nrc' => '123456-7',
+            'representante_legal' => 'María López',
             'activo' => '0',
         ])->assertRedirect(route('suppliers.show', $supplier));
 
@@ -56,6 +62,58 @@ class PayableManagementTest extends TestCase
 
         $this->assertSame('Distribuidora Actualizada', $supplier->nombre);
         $this->assertFalse($supplier->activo);
+    }
+
+    #[Test]
+    public function a_natural_supplier_is_normalized_and_clears_fiscal_fields(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('suppliers.store'), [
+            'tipo' => SupplierType::Natural->value,
+            'nombre' => 'Juan Carlos Pérez',
+            'dui' => '012345678',
+            'nit' => '0615-123456-123-4',
+            'nrc' => '123456-7',
+            'representante_legal' => 'No aplica',
+            'telefono' => '7000-0000',
+            'activo' => '1',
+        ])->assertRedirect();
+
+        $supplier = Supplier::query()->firstOrFail();
+
+        $this->assertSame(SupplierType::Natural, $supplier->tipo);
+        $this->assertSame('01234567-8', $supplier->dui);
+        $this->assertNull($supplier->nit);
+        $this->assertNull($supplier->nrc);
+        $this->assertNull($supplier->representante_legal);
+    }
+
+    #[Test]
+    public function a_juridical_supplier_requires_fiscal_and_legal_representative_data(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('suppliers.store'), [
+            'tipo' => SupplierType::Juridica->value,
+            'nombre' => 'Distribuidora sin datos fiscales',
+            'activo' => '1',
+        ])->assertSessionHasErrors(['nit', 'nrc', 'representante_legal']);
+
+        $this->assertDatabaseCount('suppliers', 0);
+    }
+
+    #[Test]
+    public function the_supplier_form_offers_both_supplier_types(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->get(route('suppliers.create'))
+            ->assertOk()
+            ->assertSee('Persona natural')
+            ->assertSee('Persona jurídica')
+            ->assertSee('NRC')
+            ->assertSee('Representante legal');
     }
 
     #[Test]
@@ -566,8 +624,11 @@ class PayableManagementTest extends TestCase
         $admin = User::factory()->admin()->create();
         $supplier = $this->createSupplier();
         $otroSupplier = Supplier::create([
+            'tipo' => SupplierType::Juridica,
             'nombre' => 'Otro Proveedor',
             'nit' => '0615-222222-222-2',
+            'nrc' => '123456-7',
+            'representante_legal' => 'Representante de Otro Proveedor',
             'activo' => true,
         ]);
 
@@ -692,8 +753,11 @@ class PayableManagementTest extends TestCase
     private function createSupplier(): Supplier
     {
         return Supplier::create([
+            'tipo' => SupplierType::Juridica,
             'nombre' => 'Proveedor de Prueba',
             'nit' => '0615-111111-111-1',
+            'nrc' => '123456-7',
+            'representante_legal' => 'Representante de Prueba',
             'activo' => true,
         ]);
     }

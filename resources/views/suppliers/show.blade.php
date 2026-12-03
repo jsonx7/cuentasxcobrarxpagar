@@ -40,9 +40,13 @@
                             @endif
                         </div>
                         <p class="mt-1 text-sm text-slate-400">
-                            @if ($supplier->nit)NIT <span class="font-mono">{{ $supplier->nit }}</span>@endif
-                            @if ($supplier->nit && $supplier->contacto) · @endif
-                            {{ $supplier->contacto ?: 'Sin contacto registrado' }}
+                            @if ($supplier->tipo?->isJuridica())
+                                @if ($supplier->nit)NIT <span class="font-mono">{{ $supplier->nit }}</span>@endif
+                            @else
+                                @if ($supplier->dui)DUI <span class="font-mono">{{ $supplier->dui }}</span>@endif
+                            @endif
+                            @if ($supplier->documento && ($supplier->email || $supplier->telefono)) · @endif
+                            {{ $supplier->email ?: ($supplier->telefono ?: 'Sin datos de contacto') }}
                         </p>
                     </div>
                 </div>
@@ -90,6 +94,29 @@
             <div>
                 <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Contacto</h3>
                 <dl class="mt-2 space-y-1.5 text-sm">
+                    <div class="flex gap-2">
+                        <dt class="w-32 shrink-0 text-slate-400">Tipo</dt>
+                        <dd class="text-slate-700">{{ $supplier->tipo?->label() ?? 'Persona natural' }}</dd>
+                    </div>
+                    @if ($supplier->tipo?->isJuridica())
+                        <div class="flex gap-2">
+                            <dt class="w-32 shrink-0 text-slate-400">NIT</dt>
+                            <dd class="font-mono text-slate-700">{{ $supplier->nit ?: '—' }}</dd>
+                        </div>
+                        <div class="flex gap-2">
+                            <dt class="w-32 shrink-0 text-slate-400">NRC</dt>
+                            <dd class="font-mono text-slate-700">{{ $supplier->nrc ?: '—' }}</dd>
+                        </div>
+                        <div class="flex gap-2">
+                            <dt class="w-32 shrink-0 text-slate-400">Representante legal</dt>
+                            <dd class="text-slate-700">{{ $supplier->representante_legal ?: '—' }}</dd>
+                        </div>
+                    @else
+                        <div class="flex gap-2">
+                            <dt class="w-32 shrink-0 text-slate-400">DUI</dt>
+                            <dd class="font-mono text-slate-700">{{ $supplier->dui ?: '—' }}</dd>
+                        </div>
+                    @endif
                     <div class="flex gap-2">
                         <dt class="w-24 text-slate-400">Teléfono</dt>
                         <dd class="text-slate-700">{{ $supplier->telefono ?: '—' }}</dd>

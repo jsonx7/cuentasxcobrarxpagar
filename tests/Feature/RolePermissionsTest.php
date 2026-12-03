@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\PayableStatus;
 use App\Enums\PaymentFrequency;
 use App\Enums\ReceivableStatus;
+use App\Enums\SupplierType;
 use App\Enums\UserRole;
 use App\Models\Client;
 use App\Models\Payable;
@@ -33,8 +34,11 @@ class RolePermissionsTest extends TestCase
         $client = Client::query()->firstOrFail();
 
         $this->actingAs($operator)->post(route('suppliers.store'), [
+            'tipo' => SupplierType::Juridica->value,
             'nombre' => 'Proveedor del Operador',
             'nit' => '0615-222222-222-2',
+            'nrc' => '123456-7',
+            'representante_legal' => 'Representante del Operador',
             'activo' => '1',
         ])->assertRedirect();
 

@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
+use App\Enums\SupplierType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['nombre', 'nit', 'contacto', 'telefono', 'email', 'direccion', 'notas', 'activo'])]
+#[Fillable([
+    'tipo', 'nombre', 'dui', 'nit', 'nrc', 'representante_legal',
+    'telefono', 'email', 'direccion', 'notas', 'activo',
+])]
 class Supplier extends Model
 {
     use HasFactory;
@@ -19,6 +23,7 @@ class Supplier extends Model
     protected function casts(): array
     {
         return [
+            'tipo' => SupplierType::class,
             'activo' => 'boolean',
         ];
     }
@@ -26,6 +31,16 @@ class Supplier extends Model
     public function payables(): HasMany
     {
         return $this->hasMany(Payable::class);
+    }
+
+    public function getDocumentoAttribute(): ?string
+    {
+        return $this->tipo?->isJuridica() ? $this->nit : $this->dui;
+    }
+
+    public function getTipoDocumentoAttribute(): string
+    {
+        return $this->tipo?->isJuridica() ? 'NIT' : 'DUI';
     }
 
     public function scopeActive(Builder $query): Builder
@@ -43,8 +58,10 @@ class Supplier extends Model
 
         return $query->where(function (Builder $query) use ($term) {
             $query->where('nombre', 'like', "%{$term}%")
+                ->orWhere('dui', 'like', "%{$term}%")
                 ->orWhere('nit', 'like', "%{$term}%")
-                ->orWhere('contacto', 'like', "%{$term}%");
+                ->orWhere('nrc', 'like', "%{$term}%")
+                ->orWhere('representante_legal', 'like', "%{$term}%");
         });
     }
 }
