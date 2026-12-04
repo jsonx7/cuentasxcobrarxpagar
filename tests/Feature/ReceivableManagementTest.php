@@ -188,12 +188,56 @@ class ReceivableManagementTest extends TestCase
         $this->actingAs($admin)->get(route('receivables.estado.pdf', $receivable))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
-        $this->actingAs($admin)->get(route('reports.consolidated.pdf'))
+        $this->actingAs($admin)->get(route('reports.receivables.pdf'))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        $this->actingAs($admin)->get(route('reports.payables.pdf'))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
         $this->actingAs($admin)->get(route('reports.overdue.pdf'))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
+    }
+
+    #[Test]
+    public function the_receivable_consolidated_report_can_be_filtered_and_totals_are_computed(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $clienteAlfa = $this->createClient(['nombre' => 'Cliente Alfa']);
+        $clienteBeta = $this->createClient(['nombre' => 'Cliente Beta', 'dui' => '98765432-1']);
+
+        $alfa = $this->createReceivable($clienteAlfa, [
+            'codigo' => 'CR-CON-0001',
+            'monto' => 1000,
+            'total_a_pagar' => 1200,
+            'fecha_desembolso' => '2026-01-15',
+        ]);
+        $beta = $this->createReceivable($clienteBeta, [
+            'codigo' => 'CR-CON-0002',
+            'monto' => 500,
+            'total_a_pagar' => 600,
+            'fecha_desembolso' => '2026-02-15',
+            'estado' => ReceivableStatus::Pagado,
+        ]);
+
+        $this->actingAs($admin)->get(route('reports.receivables', ['q' => 'Alfa']))
+            ->assertOk()
+            ->assertSee($alfa->codigo)
+            ->assertDontSee($beta->codigo)
+            ->assertViewHas('totales.cantidad', 1)
+            ->assertViewHas('totales.monto', 1000.0)
+            ->assertViewHas('totales.total', 1200.0)
+            ->assertViewHas('totales.saldo', 1200.0);
+
+        $this->actingAs($admin)->get(route('reports.receivables', ['desde' => '2026-02-01']))
+            ->assertOk()
+            ->assertSee($beta->codigo)
+            ->assertDontSee($alfa->codigo);
+
+        $this->actingAs($admin)->get(route('reports.receivables', ['estado' => ReceivableStatus::Pagado->value]))
+            ->assertOk()
+            ->assertSee($beta->codigo)
+            ->assertDontSee($alfa->codigo);
     }
 
     #[Test]

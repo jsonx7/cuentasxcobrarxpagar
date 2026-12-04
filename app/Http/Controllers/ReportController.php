@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PayablePaymentType;
+use App\Enums\PayableReminderFrequency;
+use App\Enums\PayableStatus;
 use App\Enums\PaymentFrequency;
 use App\Enums\PaymentMethod;
+use App\Enums\ReceivableModality;
 use App\Enums\ReceivableStatus;
 use App\Models\Installment;
 use App\Models\Payable;
@@ -55,28 +59,53 @@ class ReportController extends Controller
         ]);
     }
 
-    public function consolidated(Request $request): View
+    public function receivables(Request $request): View
     {
-        $data = $this->consolidatedData($request);
+        $data = $this->receivablesData($request);
 
-        return view('reports.consolidated', [
+        return view('reports.receivables', [
             ...$data,
-            'filtros' => $request->only(['q', 'estado', 'frecuencia', 'proveedor']),
+            'filtros' => $request->only(['q', 'estado', 'frecuencia', 'modalidad', 'desde', 'hasta']),
             'estados' => ReceivableStatus::options(),
             'frecuencias' => PaymentFrequency::options(),
+            'modalidades' => ReceivableModality::options(),
+        ]);
+    }
+
+    public function receivablesPdf(Request $request): Response
+    {
+        $data = $this->receivablesData($request);
+
+        $pdf = Pdf::loadView('pdf.receivables-consolidated', $data)
+            ->setPaper('letter', 'landscape')
+            ->setOption('defaultFont', 'DejaVu Sans');
+
+        return $pdf->download('consolidado-cuentas-por-cobrar-'.now()->format('Y-m-d').'.pdf');
+    }
+
+    public function payables(Request $request): View
+    {
+        $data = $this->payablesData($request);
+
+        return view('reports.payables', [
+            ...$data,
+            'filtros' => $request->only(['q', 'estado', 'proveedor', 'tipo_pago', 'frecuencia_recordatorio', 'desde', 'hasta']),
+            'estados' => PayableStatus::options(),
+            'tiposPago' => PayablePaymentType::options(),
+            'frecuencias' => PayableReminderFrequency::options(),
             'suppliers' => Supplier::query()->orderBy('nombre')->get(['id', 'nombre']),
         ]);
     }
 
-    public function consolidatedPdf(Request $request): Response
+    public function payablesPdf(Request $request): Response
     {
-        $data = $this->consolidatedData($request);
+        $data = $this->payablesData($request);
 
-        $pdf = Pdf::loadView('pdf.consolidated', $data)
+        $pdf = Pdf::loadView('pdf.payables-consolidated', $data)
             ->setPaper('letter', 'landscape')
             ->setOption('defaultFont', 'DejaVu Sans');
 
-        return $pdf->download('consolidado-'.now()->format('Y-m-d').'.pdf');
+        return $pdf->download('consolidado-cuentas-por-pagar-'.now()->format('Y-m-d').'.pdf');
     }
 
     public function overdue(Request $request, MoraService $mora): View
@@ -101,17 +130,11 @@ class ReportController extends Controller
     }
 
     /**
-     * @return array{
-     *     receivables: Collection<int, Receivable>,
-     *     payables: Collection<int, Payable>,
-     *     totales: array<string, mixed>,
-     *     totalesCobrar: array<string, float|int>,
-     *     totalesPagar: array<string, float|int>
-     * }
+     * @return array{receivables: Collection<int, Receivable>, totales: array<string, float|int>}
      */
-    private function consolidatedData(Request $request): array
+    private function receivablesData(Request $request): array
     {
-        $filtros = $request->only(['q', 'estado', 'frecuencia', 'proveedor']);
+        $filtros = $request->only(['q', 'estado', 'frecuencia', 'modalidad', 'desde', 'hasta']);
 
         $receivables = Receivable::query()
             ->with('client')
@@ -119,9 +142,35 @@ class ReportController extends Controller
             ->search($filtros['q'] ?? null)
             ->when($filtros['estado'] ?? null, fn (Builder $query, $estado) => $query->where('estado', $estado))
             ->when($filtros['frecuencia'] ?? null, fn (Builder $query, $frecuencia) => $query->where('frecuencia', $frecuencia))
+            ->when($filtros['modalidad'] ?? null, fn (Builder $query, $modalidad) => $query->where('modalidad', $modalidad))
+            ->when($filtros['desde'] ?? null, fn (Builder $query, $desde) => $query->whereDate('fecha_desembolso', '>=', $desde))
+            ->when($filtros['hasta'] ?? null, fn (Builder $query, $hasta) => $query->whereDate('fecha_desembolso', '<=', $hasta))
             ->orderByDesc('fecha_desembolso')
             ->orderByDesc('id')
             ->get();
+
+        $monto = $receivables->sum(fn (Receivable $receivable) => (float) $receivable->monto);
+        $total = $receivables->sum(fn (Receivable $receivable) => (float) $receivable->total_a_pagar);
+        $pagado = $receivables->sum(fn (Receivable $receivable) => $receivable->total_pagado);
+
+        return [
+            'receivables' => $receivables,
+            'totales' => [
+                'cantidad' => $receivables->count(),
+                'monto' => round($monto, 2),
+                'total' => round($total, 2),
+                'pagado' => round($pagado, 2),
+                'saldo' => round(max($total - $pagado, 0), 2),
+            ],
+        ];
+    }
+
+    /**
+     * @return array{payables: Collection<int, Payable>, totales: array<string, float|int>}
+     */
+    private function payablesData(Request $request): array
+    {
+        $filtros = $request->only(['q', 'estado', 'proveedor', 'tipo_pago', 'frecuencia_recordatorio', 'desde', 'hasta']);
 
         $payables = Payable::query()
             ->with('supplier')
@@ -130,41 +179,24 @@ class ReportController extends Controller
             ->search($filtros['q'] ?? null)
             ->when($filtros['estado'] ?? null, fn (Builder $query, $estado) => $query->where('estado', $estado))
             ->when($filtros['proveedor'] ?? null, fn (Builder $query, $proveedor) => $query->where('supplier_id', $proveedor))
+            ->when($filtros['tipo_pago'] ?? null, fn (Builder $query, $tipoPago) => $query->where('tipo_pago', $tipoPago))
+            ->when($filtros['frecuencia_recordatorio'] ?? null, fn (Builder $query, $frecuencia) => $query->where('frecuencia_recordatorio', $frecuencia))
+            ->when($filtros['desde'] ?? null, fn (Builder $query, $desde) => $query->whereDate('fecha_emision', '>=', $desde))
+            ->when($filtros['hasta'] ?? null, fn (Builder $query, $hasta) => $query->whereDate('fecha_emision', '<=', $hasta))
             ->orderByDesc('fecha_emision')
             ->orderByDesc('id')
             ->get();
 
-        $montoCobrar = $receivables->sum(fn (Receivable $receivable) => (float) $receivable->monto);
-        $totalCobrar = $receivables->sum(fn (Receivable $receivable) => (float) $receivable->total_a_pagar);
-        $pagadoCobrar = $receivables->sum(fn (Receivable $receivable) => $receivable->total_pagado);
-
-        $montoPagar = $payables->sum(fn (Payable $payable) => (float) $payable->monto);
-        $pagadoPagar = $payables->sum(fn (Payable $payable) => $payable->total_pagado);
-
-        $totalesCobrar = [
-            'cantidad' => $receivables->count(),
-            'monto' => round($montoCobrar, 2),
-            'total' => round($totalCobrar, 2),
-            'pagado' => round($pagadoCobrar, 2),
-            'saldo' => round(max($totalCobrar - $pagadoCobrar, 0), 2),
-        ];
-
-        $totalesPagar = [
-            'cantidad' => $payables->count(),
-            'monto' => round($montoPagar, 2),
-            'pagado' => round($pagadoPagar, 2),
-            'saldo' => round(max($montoPagar - $pagadoPagar, 0), 2),
-        ];
+        $monto = $payables->sum(fn (Payable $payable) => (float) $payable->monto);
+        $pagado = $payables->sum(fn (Payable $payable) => $payable->total_pagado);
 
         return [
-            'receivables' => $receivables,
             'payables' => $payables,
-            'totalesCobrar' => $totalesCobrar,
-            'totalesPagar' => $totalesPagar,
             'totales' => [
-                ...$totalesCobrar,
-                'cobrar' => $totalesCobrar,
-                'pagar' => $totalesPagar,
+                'cantidad' => $payables->count(),
+                'monto' => round($monto, 2),
+                'pagado' => round($pagado, 2),
+                'saldo' => round(max($monto - $pagado, 0), 2),
             ],
         ];
     }

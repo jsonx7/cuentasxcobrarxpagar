@@ -921,6 +921,50 @@ class PayableManagementTest extends TestCase
         $this->actingAs($user)->delete(route('payables.destroy', $payable))->assertForbidden();
     }
 
+    #[Test]
+    public function the_payable_consolidated_report_can_be_filtered_and_totals_are_computed(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $supplier = $this->createSupplier();
+        $otroSupplier = Supplier::create([
+            'tipo' => SupplierType::Juridica,
+            'nombre' => 'Otro Proveedor',
+            'nit' => '0615-333333-333-3',
+            'nrc' => '123456-7',
+            'representante_legal' => 'Representante de Otro Proveedor',
+            'activo' => true,
+        ]);
+
+        $propia = $this->createPayable($supplier, 800, [
+            'codigo' => 'CP-CON-0001',
+            'concepto' => 'Obligación Alfa',
+            'fecha_emision' => '2026-01-10',
+        ]);
+        $ajena = $this->createPayable($otroSupplier, 400, [
+            'codigo' => 'CP-CON-0002',
+            'concepto' => 'Obligación Beta',
+            'fecha_emision' => '2026-02-10',
+        ]);
+
+        $this->actingAs($admin)->get(route('reports.payables', ['proveedor' => $supplier->id]))
+            ->assertOk()
+            ->assertSee($propia->codigo)
+            ->assertDontSee($ajena->codigo)
+            ->assertViewHas('totales.cantidad', 1)
+            ->assertViewHas('totales.monto', 800.0)
+            ->assertViewHas('totales.saldo', 800.0);
+
+        $this->actingAs($admin)->get(route('reports.payables', ['desde' => '2026-02-01']))
+            ->assertOk()
+            ->assertSee($ajena->codigo)
+            ->assertDontSee($propia->codigo);
+
+        $this->actingAs($admin)->get(route('reports.payables', ['q' => 'Alfa']))
+            ->assertOk()
+            ->assertSee($propia->codigo)
+            ->assertDontSee($ajena->codigo);
+    }
+
     private function createSupplier(): Supplier
     {
         return Supplier::create([

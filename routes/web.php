@@ -93,8 +93,11 @@ Route::middleware('auth')->group(function () {
         ->names(['index' => 'payable-payments.index']);
 
     Route::get('reportes', [ReportController::class, 'index'])->name('reports.index');
-    Route::get('reportes/consolidado', [ReportController::class, 'consolidated'])->name('reports.consolidated');
-    Route::get('reportes/consolidado/pdf', [ReportController::class, 'consolidatedPdf'])->name('reports.consolidated.pdf');
+    Route::get('reportes/cuentas-por-cobrar', [ReportController::class, 'receivables'])->name('reports.receivables');
+    Route::get('reportes/cuentas-por-cobrar/pdf', [ReportController::class, 'receivablesPdf'])->name('reports.receivables.pdf');
+    Route::get('reportes/cuentas-por-pagar', [ReportController::class, 'payables'])->name('reports.payables');
+    Route::get('reportes/cuentas-por-pagar/pdf', [ReportController::class, 'payablesPdf'])->name('reports.payables.pdf');
+    Route::get('reportes/consolidado', fn () => redirect()->route('reports.index'))->name('reports.consolidated');
     Route::get('reportes/vencidas', [ReportController::class, 'overdue'])->name('reports.overdue');
     Route::get('reportes/vencidas/pdf', [ReportController::class, 'overduePdf'])->name('reports.overdue.pdf');
 
