@@ -11,7 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
     'payable_id', 'fecha_pago', 'monto', 'concepto', 'es_prima', 'metodo',
-    'referencia', 'notas', 'user_id',
+    'referencia', 'notas', 'user_id', 'factura_ruta', 'factura_nombre',
+    'factura_tamano', 'factura_subida_en',
 ])]
 class PayablePayment extends Model
 {
@@ -27,6 +28,8 @@ class PayablePayment extends Model
             'monto' => 'decimal:2',
             'es_prima' => 'boolean',
             'metodo' => PaymentMethod::class,
+            'factura_tamano' => 'integer',
+            'factura_subida_en' => 'datetime',
         ];
     }
 
@@ -38,6 +41,11 @@ class PayablePayment extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function tieneFactura(): bool
+    {
+        return filled($this->factura_ruta);
     }
 
     public function scopeBetweenDates(Builder $query, ?string $from, ?string $to): Builder

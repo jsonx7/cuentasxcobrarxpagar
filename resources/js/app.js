@@ -292,6 +292,12 @@ document.addEventListener('alpine:init', () => {
         metodo: config.defaultMethod ?? 'efectivo',
         referencia: '',
         notas: '',
+        facturaError: '',
+        maxFacturaKb: config.maxFacturaKb ?? 10240,
+        invoiceOpen: false,
+        invoiceAction: '',
+        invoicePayment: '',
+        invoiceReplace: false,
 
         show(preset = null) {
             this.monto = preset?.monto ?? '';
@@ -300,13 +306,69 @@ document.addEventListener('alpine:init', () => {
             this.metodo = config.defaultMethod ?? 'efectivo';
             this.referencia = '';
             this.notas = '';
+            this.facturaError = '';
             this.open = true;
 
-            this.$nextTick(() => this.$refs.montoInput?.focus());
+            this.$nextTick(() => {
+                if (this.$refs.facturaInput) {
+                    this.$refs.facturaInput.value = '';
+                }
+
+                this.$refs.montoInput?.focus();
+            });
         },
 
         close() {
             this.open = false;
+            this.facturaError = '';
+
+            if (this.$refs.facturaInput) {
+                this.$refs.facturaInput.value = '';
+            }
+        },
+
+        openInvoice(dataset = {}) {
+            this.invoiceAction = dataset.action ?? '';
+            this.invoicePayment = dataset.label ?? '';
+            this.invoiceReplace = dataset.replace === '1';
+            this.facturaError = '';
+            this.invoiceOpen = true;
+
+            this.$nextTick(() => {
+                if (this.$refs.invoiceInput) {
+                    this.$refs.invoiceInput.value = '';
+                }
+            });
+        },
+
+        closeInvoice() {
+            this.invoiceOpen = false;
+            this.facturaError = '';
+
+            if (this.$refs.invoiceInput) {
+                this.$refs.invoiceInput.value = '';
+            }
+        },
+
+        validateInvoice(event) {
+            const input = event.target;
+            this.facturaError = '';
+
+            const file = input.files?.[0];
+
+            if (!file) {
+                return;
+            }
+
+            if (file.type && file.type !== 'application/pdf') {
+                this.facturaError = 'La factura debe ser un archivo PDF.';
+            } else if (file.size > this.maxFacturaKb * 1024) {
+                this.facturaError = 'La factura no puede superar los 10 MB.';
+            }
+
+            if (this.facturaError) {
+                input.value = '';
+            }
         },
 
         money(value) {

@@ -27,6 +27,7 @@ UI, validaciones y mensajes en español. El plan de amortización mensual y la m
   - Obligaciones con concepto, **total de la deuda**, emisión y **primera fecha de pago**; pagos directos (sin PMT ni número de cuotas).
   - Seguimiento **mensual**: la primera fecha indicada es el primer recordatorio y cada abono normal mueve la próxima fecha un mes (anclada al mismo día, equivalente a EDATE). La deuda saldada deja de mostrar recordatorio. Son solo recordatorios: **no generan intereses ni mora**. El detalle y el panel muestran la próxima fecha y avisan cuántos recordatorios están vencidos.
   - Cada pago lleva su **concepto** obligatorio, fecha, monto, método, referencia y notas.
+  - Cada pago puede llevar adjunta la **factura en PDF** (opcional, máximo 10 MB). Se puede cargar al registrar el pago o después desde el historial de la obligación; admite reemplazo y eliminación. Los archivos se guardan en el disco privado `storage/app/private/facturas` y se consultan mediante una ruta autenticada, nunca por URL pública.
   - Si al crear la obligación se abonó **prima o anticipo**, marca la opción e indica monto y fecha: se registra como un pago con concepto «Prima», descuenta el saldo y aparece en el historial (se puede eliminar como cualquier otro pago). La prima es un anticipo: **no mueve** la próxima fecha de pago.
   - Estados: pendiente, parcial, pagado y cancelado.
   - El detalle permite descargar el **estado de cuenta** en PDF: total de la deuda, pagado, saldo, próxima fecha e historial de pagos con concepto.
@@ -152,7 +153,7 @@ php artisan test --filter=RolePermissionsTest
 vendor/bin/pint
 ```
 
-Los tests usan SQLite en memoria (`phpunit.xml`) y `RefreshDatabase`. Cubren la amortización de referencia, la mora del Excel, CRUD de clientes/proveedores, creación de contratos y su plan, abonos en dinero y mora con su reversión, validaciones, obligaciones por pagar, PDF y permisos por rol.
+Los tests usan SQLite en memoria (`phpunit.xml`) y `RefreshDatabase`. Cubren la amortización de referencia, la mora del Excel, CRUD de clientes/proveedores, creación de contratos y su plan, abonos en dinero y mora con su reversión, validaciones, obligaciones por pagar, facturas PDF de los pagos (carga, reemplazo, descarga y borrado), PDF y permisos por rol.
 
 ---
 
@@ -178,6 +179,46 @@ El `Dockerfile` multi-stage compila los assets con Node 22 y ejecuta la aplicaci
 
 El seeder es idempotente. `AUTORUN_ENABLED=false` evita migraciones automáticas en cada arranque; los logs van a la salida estándar (`LOG_CHANNEL=stderr`) y los assets se compilan dentro de la imagen.
 
+### Volumen persistente para las facturas PDF
+
+Las facturas de los pagos de cuentas por pagar se guardan en el disco privado `storage/app/private/facturas` (nunca en `public/`). En Docker el sistema de archivos del contenedor es efímero: **sin un volumen persistente, los PDFs se pierden en cada redeploy**.
+
+En Coolify:
+
+1. Abre la Application → **Storages** (o *Persistent Storage*).
+2. Agrega un volumen con destino:
+
+   ```text
+   /var/www/html/storage/app/private/facturas
+   ```
+
+3. Verifica que el directorio sea escribible por `www-data` (UID/GID `33` en la imagen Debian de `serversideup/php`). Con un volumen nombrado se conservan los permisos de la imagen; con un bind mount ejecuta:
+
+   ```bash
+   chown -R 33:33 storage/app/private/facturas
+   ```
+
+4. Incluye ese volumen en los respaldos del servidor.
+
+Equivalente en `compose.yml`:
+
+```yaml
+services:
+  app:
+    volumes:
+      - cuentascyp_facturas:/var/www/html/storage/app/private/facturas
+
+volumes:
+  cuentascyp_facturas:
+```
+
+Notas:
+
+- No se requiere `php artisan storage:link`: los archivos se entregan mediante una ruta autenticada de Laravel.
+- Las facturas admiten hasta 10 MB. Asegúrate de que `upload_max_filesize` y `post_max_size` sean al menos `12M` tanto en el contenedor como en WAMP; de lo contrario PHP rechaza el archivo antes de que llegue a la aplicación.
+- El almacenamiento local es válido con **una sola instancia**. Si algún día se escala horizontalmente, un archivo subido en una réplica no estará en las demás; en ese escenario hay que migrar a un almacenamiento compartido (S3 o compatible).
+- Para comprobar el volumen: registra un pago con PDF, haz un redeploy y confirma que «Ver factura» sigue funcionando.
+
 ---
 
 ## Estructura relevante
@@ -193,6 +234,7 @@ app/
     MoraService           Mora de interesmoratorio.xlsx (5 % / 30, no capitalizada)
     ReceivableService     Contratos, abonos en dinero/mora y reversiones
     PayableService        Obligaciones y pagos directos
+    PayableInvoiceStorage Facturas PDF locales de los pagos (disco privado)
     ReceivableCodeGenerator / PayableCodeGenerator
 database/
   migrations/             Esquema de cobros, pagos y catálogos

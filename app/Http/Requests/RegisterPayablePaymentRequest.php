@@ -37,6 +37,13 @@ class RegisterPayablePaymentRequest extends FormRequest
             'metodo' => ['required', Rule::in(array_column(PaymentMethod::cases(), 'value'))],
             'referencia' => ['nullable', 'string', 'max:80'],
             'notas' => ['nullable', 'string', 'max:500'],
+            'factura' => [
+                'nullable',
+                'file',
+                'mimes:pdf',
+                'mimetypes:application/pdf',
+                'max:'.(int) config('cuentas.factura_max_kb', 10240),
+            ],
         ];
     }
 
@@ -51,6 +58,10 @@ class RegisterPayablePaymentRequest extends FormRequest
             'concepto.required' => 'El concepto del pago es obligatorio.',
             'fecha_pago.before_or_equal' => 'La fecha del pago no puede ser futura.',
             'metodo.required' => 'Selecciona el método de pago.',
+            'factura.file' => 'No se pudo subir la factura. Verifica el tamaño e intenta de nuevo.',
+            'factura.mimes' => 'La factura debe ser un archivo PDF.',
+            'factura.mimetypes' => 'La factura debe ser un archivo PDF.',
+            'factura.max' => 'La factura no puede superar los 10 MB.',
         ];
     }
 
@@ -66,6 +77,7 @@ class RegisterPayablePaymentRequest extends FormRequest
             'metodo' => 'método de pago',
             'referencia' => 'referencia',
             'notas' => 'notas',
+            'factura' => 'factura',
         ];
     }
 

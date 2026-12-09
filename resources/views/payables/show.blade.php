@@ -9,6 +9,7 @@
         today: '{{ now()->toDateString() }}',
         defaultMethod: 'efectivo',
         concepto: @js($payable->concepto),
+        maxFacturaKb: {{ (int) config('cuentas.factura_max_kb', 10240) }},
     })">
         <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <a href="{{ route('payables.index') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-indigo-600">
@@ -221,6 +222,7 @@
                                 <th class="px-4 py-3">Concepto</th>
                                 <th class="px-4 py-3">Método</th>
                                 <th class="px-4 py-3">Referencia</th>
+                                <th class="px-4 py-3">Factura</th>
                                 <th class="px-4 py-3">Registrado por</th>
                                 <th class="px-4 py-3 text-right">Acciones</th>
                             </tr>
@@ -240,14 +242,44 @@
                                     </td>
                                     <td class="px-4 py-3 text-slate-600">{{ $pago->metodo->label() }}</td>
                                     <td class="px-4 py-3 text-slate-600">{{ $pago->referencia ?: '—' }}</td>
+                                    <td class="px-4 py-3">
+                                        @if ($pago->tieneFactura())
+                                            <a href="{{ route('payable-payments.factura.show', $pago) }}" target="_blank" rel="noopener"
+                                                class="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                                                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                                                Ver factura
+                                            </a>
+                                        @else
+                                            <span class="text-slate-400">—</span>
+                                        @endif
+                                    </td>
                                     <td class="px-4 py-3 text-slate-600">{{ $pago->user?->name ?? '—' }}</td>
                                     <td class="px-4 py-3 text-right">
                                         @if ($user?->canWrite())
-                                            <form method="POST" action="{{ route('payable-payments.destroy', $pago) }}" onsubmit="return confirm('¿Eliminar este pago?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="text-xs font-medium text-rose-600 hover:text-rose-700">Eliminar</button>
-                                            </form>
+                                            <div class="flex flex-wrap items-center justify-end gap-2">
+                                                <button type="button"
+                                                    @click="openInvoice($el.dataset)"
+                                                    data-action="{{ route('payable-payments.factura.store', $pago) }}"
+                                                    data-label="{{ $pago->concepto ?: 'Pago del '.$pago->fecha_pago?->format('d/m/Y') }}"
+                                                    data-replace="{{ $pago->tieneFactura() ? '1' : '0' }}"
+                                                    class="text-xs font-medium text-indigo-600 hover:text-indigo-700">
+                                                    {{ $pago->tieneFactura() ? 'Reemplazar' : 'Adjuntar' }}
+                                                </button>
+
+                                                @if ($pago->tieneFactura())
+                                                    <form method="POST" action="{{ route('payable-payments.factura.destroy', $pago) }}" onsubmit="return confirm('¿Quitar la factura de este pago?')">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="text-xs font-medium text-amber-600 hover:text-amber-700">Quitar</button>
+                                                    </form>
+                                                @endif
+
+                                                <form method="POST" action="{{ route('payable-payments.destroy', $pago) }}" onsubmit="return confirm('¿Eliminar este pago?')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="text-xs font-medium text-rose-600 hover:text-rose-700">Eliminar</button>
+                                                </form>
+                                            </div>
                                         @else
                                             <span class="text-slate-400">—</span>
                                         @endif
@@ -255,7 +287,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="px-4 py-6 text-center text-sm text-slate-500">No hay pagos registrados para esta obligación.</td>
+                                    <td colspan="8" class="px-4 py-6 text-center text-sm text-slate-500">No hay pagos registrados para esta obligación.</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -284,7 +316,7 @@
                         </button>
                     </div>
 
-                    <form method="POST" action="{{ route('payable-payments.store', $payable) }}" class="flex min-h-0 flex-1 flex-col">
+                    <form method="POST" action="{{ route('payable-payments.store', $payable) }}" enctype="multipart/form-data" class="flex min-h-0 flex-1 flex-col">
                         @csrf
 
                         <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
@@ -352,6 +384,17 @@
                                             placeholder="Observación opcional del pago…">
                                         @error('notas')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                                     </div>
+
+                                    <div class="sm:col-span-2">
+                                        <label for="payable-factura-pago" class="block text-sm font-medium text-slate-700">
+                                            Factura PDF <span class="text-xs font-normal text-slate-400">(opcional)</span>
+                                        </label>
+                                        <input id="payable-factura-pago" name="factura" type="file" accept="application/pdf" x-ref="facturaInput" @change="validateInvoice($event)"
+                                            class="mt-1.5 block w-full cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100">
+                                        <p class="mt-1 text-xs text-slate-400">Máximo 10 MB. Solo PDF.</p>
+                                        <p x-show="facturaError" x-text="facturaError" class="mt-1 text-xs text-rose-600"></p>
+                                        @error('factura')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                                    </div>
                                 </div>
                             </section>
                         </div>
@@ -367,6 +410,50 @@
                                     Registrar pago
                                 </button>
                             </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
+        @if ($user?->canWrite())
+            <div x-show="invoiceOpen" x-cloak class="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="payable-invoice-modal-title">
+                <div class="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" @click="closeInvoice()"></div>
+
+                <div class="relative w-full max-w-md overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
+                    <div class="flex items-start justify-between gap-4 border-b border-slate-100 bg-slate-50/80 px-6 py-4">
+                        <div class="flex items-start gap-3">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                            </span>
+                            <div>
+                                <h3 id="payable-invoice-modal-title" class="text-base font-semibold text-slate-900" x-text="invoiceReplace ? 'Reemplazar factura' : 'Adjuntar factura'"></h3>
+                                <p class="text-xs text-slate-500">Pago: <span class="font-semibold text-slate-700" x-text="invoicePayment"></span></p>
+                            </div>
+                        </div>
+                        <button type="button" class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-200 hover:text-slate-600" @click="closeInvoice()" aria-label="Cerrar">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+
+                    <form method="POST" :action="invoiceAction" enctype="multipart/form-data" class="space-y-4 px-6 py-5">
+                        @csrf
+
+                        <div>
+                            <label for="payable-factura-adjunta" class="block text-sm font-medium text-slate-700">Archivo PDF <span class="text-rose-500">*</span></label>
+                            <input id="payable-factura-adjunta" name="factura" type="file" accept="application/pdf" required x-ref="invoiceInput" @change="validateInvoice($event)"
+                                class="mt-1.5 block w-full cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100">
+                            <p class="mt-1 text-xs text-slate-400">Máximo 10 MB. Solo PDF.</p>
+                            <p x-show="facturaError" x-text="facturaError" class="mt-1 text-xs text-rose-600"></p>
+                            @error('factura')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                        </div>
+
+                        <div class="flex justify-end gap-2">
+                            <button type="button" @click="closeInvoice()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Volver</button>
+                            <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500">
+                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                <span x-text="invoiceReplace ? 'Reemplazar factura' : 'Guardar factura'"></span>
+                            </button>
                         </div>
                     </form>
                 </div>

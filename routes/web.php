@@ -92,6 +92,10 @@ Route::middleware('auth')->group(function () {
         ->only(['index'])
         ->names(['index' => 'payable-payments.index']);
 
+    Route::get('pagos/{payablePayment}/factura', [PayablePaymentController::class, 'showInvoice'])
+        ->name('payable-payments.factura.show')
+        ->whereNumber('payablePayment');
+
     Route::get('reportes', [ReportController::class, 'index'])->name('reports.index');
     Route::get('reportes/cuentas-por-cobrar', [ReportController::class, 'receivables'])->name('reports.receivables');
     Route::get('reportes/cuentas-por-cobrar/pdf', [ReportController::class, 'receivablesPdf'])->name('reports.receivables.pdf');
@@ -165,6 +169,12 @@ Route::middleware('auth')->group(function () {
         Route::post('cuentas-por-pagar/{payable}/pagos', [PayablePaymentController::class, 'store'])
             ->name('payable-payments.store')
             ->whereNumber('payable');
+        Route::post('pagos/{payablePayment}/factura', [PayablePaymentController::class, 'storeInvoice'])
+            ->name('payable-payments.factura.store')
+            ->whereNumber('payablePayment');
+        Route::delete('pagos/{payablePayment}/factura', [PayablePaymentController::class, 'destroyInvoice'])
+            ->name('payable-payments.factura.destroy')
+            ->whereNumber('payablePayment');
         Route::delete('pagos/{payablePayment}', [PayablePaymentController::class, 'destroy'])
             ->name('payable-payments.destroy')
             ->whereNumber('payablePayment');
