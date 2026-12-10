@@ -39,8 +39,10 @@ RUN composer install \
         storage/framework/sessions \
         storage/framework/views \
         storage/logs \
+        storage/app/private/facturas \
         bootstrap/cache \
-    && chown -R www-data:www-data storage bootstrap/cache
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R 775 storage bootstrap/cache
 
 ENV AUTORUN_ENABLED=false \
     PHP_OPCACHE_ENABLE=1
