@@ -32,7 +32,8 @@ UI, validaciones y mensajes en español. El plan de amortización mensual y la m
   - Estados: pendiente, parcial, pagado y cancelado.
   - El detalle permite descargar el **estado de cuenta** en PDF: total de la deuda, pagado, saldo, próxima fecha e historial de pagos con concepto.
   - Reporte de **próximos pagos** (`/cuentas-por-pagar/proximos`): recordatorios con fecha desde hoy, ordenados por fecha, con filtros por texto/proveedor/rango de fechas y exportación a PDF. Complementa la vista de pagos vencidos.
-- **Reportes**: consolidado general (cobrar y pagar) y cuotas con mora pendiente —vencidas o ya pagadas— con días de atraso, ambos exportables a PDF. Panel con totales, próximos vencimientos y obligaciones por vencer.
+- **Reportes**: dos consolidados independientes, uno de **cuentas por cobrar** y otro de **cuentas por pagar**, cada uno con sus propios filtros, columnas y totales, exportables a PDF. Incluye además el reporte de **cuotas con mora pendiente** (vencidas o ya pagadas) con días de atraso y su PDF. La portada de Reportes resume los KPIs y agrupa los accesos por cobrar/pagar.
+- **Panel**: KPIs de cobros y pagos, próximos vencimientos, obligaciones por vencer y recordatorios vencidos.
 - **Usuarios y roles**:
   - `admin`: acceso total, incluida la administración de usuarios.
   - `operador`: puede gestionar clientes, proveedores, contratos, abonos y obligaciones; no puede administrar usuarios.
@@ -93,7 +94,7 @@ Referencias de la hoja:
 - Node.js 20+ y npm.
 - MySQL 8 o MariaDB 10.6+.
 
-Dependencias principales: `barryvdh/laravel-dompdf` (PDF). No se usan `phpspreadsheet` ni importaciones de Excel.
+Dependencias principales: `barryvdh/laravel-dompdf` (PDF). `phpoffice/phpspreadsheet` sigue en `composer.json` por compatibilidad histórica, pero el sistema no importa ni exporta Excel.
 
 ---
 
@@ -161,6 +162,8 @@ Los tests usan SQLite en memoria (`phpunit.xml`) y `RefreshDatabase`. Cubren la 
 
 El `Dockerfile` multi-stage compila los assets con Node 22 y ejecuta la aplicación con `serversideup/php:8.3-fpm-nginx` en el puerto **8080**.
 
+La imagen también prepara el sistema de archivos: crea `storage/framework/cache/data`, `storage/framework/sessions`, `storage/framework/views`, `storage/logs`, `storage/app/private/facturas` y `bootstrap/cache`, y les aplica propietario `www-data:www-data` con permisos `775`. Con eso Laravel puede escribir sin ajustes manuales y el volumen de facturas hereda los permisos correctos al crearse.
+
 1. Crea un servicio **MySQL** con volumen persistente y una **Application** desde el repositorio (Build Pack `Dockerfile`, puerto `8080`).
 2. Copia `.env.production.example` en las variables de entorno de la Application:
    - Genera `APP_KEY` con `php artisan key:generate --show`.
@@ -192,11 +195,14 @@ En Coolify:
    /var/www/html/storage/app/private/facturas
    ```
 
-3. Verifica que el directorio sea escribible por `www-data` (UID/GID `33` en la imagen Debian de `serversideup/php`). Con un volumen nombrado se conservan los permisos de la imagen; con un bind mount ejecuta:
+3. Permisos: la imagen ya crea `storage/app/private/facturas` como `www-data:www-data` con permisos `775`, así que un **volumen nombrado nuevo** hereda ese propietario al crearse y no necesita nada más. Si usas un **bind mount**, o si el volumen ya existía con propietario `root` (creado antes de este cambio), corrígelo una sola vez:
 
    ```bash
    chown -R 33:33 storage/app/private/facturas
+   chmod -R 775 storage/app/private/facturas
    ```
+
+   Para confirmar, revisa `id` y `ls -ld storage/app/private/facturas` dentro del contenedor: el dueño debe ser `www-data` (UID/GID `33`).
 
 4. Incluye ese volumen en los respaldos del servidor.
 
@@ -215,6 +221,7 @@ volumes:
 Notas:
 
 - No se requiere `php artisan storage:link`: los archivos se entregan mediante una ruta autenticada de Laravel.
+- Si al adjuntar una factura aparece «No se pudo guardar la factura. Verifica el tamaño e intenta de nuevo.», revisa en este orden: que las migraciones estén al día (`php artisan migrate --force`, columnas `factura_*` en `payable_payments`), que `storage/app/private/facturas` exista y sea escribible por `www-data`, y que no haya una caché de configuración vieja (`php artisan optimize:clear`).
 - Las facturas admiten hasta 10 MB. Asegúrate de que `upload_max_filesize` y `post_max_size` sean al menos `12M` tanto en el contenedor como en WAMP; de lo contrario PHP rechaza el archivo antes de que llegue a la aplicación.
 - El almacenamiento local es válido con **una sola instancia**. Si algún día se escala horizontalmente, un archivo subido en una réplica no estará en las demás; en ese escenario hay que migrar a un almacenamiento compartido (S3 o compatible).
 - Para comprobar el volumen: registra un pago con PDF, haz un redeploy y confirma que «Ver factura» sigue funcionando.
