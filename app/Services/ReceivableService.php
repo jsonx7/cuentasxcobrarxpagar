@@ -85,6 +85,62 @@ class ReceivableService
     }
 
     /**
+     * Crea un contrato con un plan de cuotas ya definido (por ejemplo, una
+     * importación desde Excel). No recalcula intereses ni capital: guarda las
+     * cuotas tal como llegan.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, array<string, mixed>>  $rows
+     */
+    public function createFromPlan(array $data, array $rows, ?User $user = null): Receivable
+    {
+        return DB::transaction(function () use ($data, $rows, $user) {
+            $primeraFecha = $rows[0]['fecha_vencimiento'] ?? today();
+            $fechaDesembolso = Carbon::parse($data['fecha_desembolso'] ?? $primeraFecha);
+
+            $codigo = filled($data['codigo'] ?? null)
+                ? strtoupper(trim((string) $data['codigo']))
+                : $this->codes->next($fechaDesembolso->year);
+
+            $receivable = Receivable::create([
+                'codigo' => $codigo,
+                'client_id' => $data['client_id'],
+                'monto' => round((float) $data['monto'], 2),
+                'tasa_interes_anual' => round((float) ($data['tasa_interes_anual'] ?? 0), 2),
+                'plazo' => count($rows),
+                'frecuencia' => PaymentFrequency::Mensual->value,
+                'modalidad' => ReceivableModality::Plan->value,
+                'fecha_desembolso' => $fechaDesembolso->toDateString(),
+                'fecha_primer_pago' => Carbon::parse($data['fecha_primer_pago'] ?? $primeraFecha)->toDateString(),
+                'cuota' => round((float) ($data['cuota'] ?? 0), 2),
+                'interes_total' => round((float) ($data['interes_total'] ?? 0), 2),
+                'total_a_pagar' => round((float) ($data['total_a_pagar'] ?? 0), 2),
+                'tasa_mora_mensual' => round(
+                    (float) ($data['tasa_mora_mensual'] ?? config('cuentas.tasa_mora_default', 5)), 2
+                ),
+                'estado' => ReceivableStatus::Activo->value,
+                'observaciones' => $data['observaciones'] ?? null,
+                'created_by' => $user?->id,
+            ]);
+
+            foreach ($rows as $row) {
+                $receivable->installments()->create([
+                    'numero' => (int) $row['numero'],
+                    'fecha_vencimiento' => $row['fecha_vencimiento'],
+                    'monto' => round((float) $row['monto'], 2),
+                    'interes' => round((float) $row['interes'], 2),
+                    'capital' => round((float) $row['capital'], 2),
+                    'saldo_pendiente' => round((float) $row['saldo_pendiente'], 2),
+                    'abono_extra' => round((float) ($row['abono_extra'] ?? 0), 2),
+                    'monto_pagado' => 0,
+                ]);
+            }
+
+            return $receivable->load('installments');
+        });
+    }
+
+    /**
      * Crea una cuenta con pagos flexibles: sin plan de amortización, sin
      * intereses ordinarios y con una única cuota interna en la fecha de
      * vencimiento para calcular la mora y registrar los abonos.

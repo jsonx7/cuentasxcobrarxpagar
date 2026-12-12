@@ -8,6 +8,7 @@ use App\Http\Controllers\PayablePaymentController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReceivableController;
+use App\Http\Controllers\ReceivableImportController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserController;
@@ -63,6 +64,9 @@ Route::middleware('auth')->group(function () {
     Route::get('cuentas-por-cobrar/{receivable}/estado/pdf', [ReceivableController::class, 'estadoPdf'])
         ->name('receivables.estado.pdf')
         ->whereNumber('receivable');
+
+    Route::get('cuentas-por-cobrar/importar/plantilla', [ReceivableImportController::class, 'template'])
+        ->name('receivables.import.template');
 
     Route::resource('abonos', PaymentController::class)
         ->only(['index'])
@@ -139,6 +143,13 @@ Route::middleware('auth')->group(function () {
                 'store' => 'receivables.store',
                 'destroy' => 'receivables.destroy',
             ]);
+
+        Route::get('cuentas-por-cobrar/importar', [ReceivableImportController::class, 'create'])
+            ->name('receivables.import.create');
+        Route::post('cuentas-por-cobrar/importar', [ReceivableImportController::class, 'preview'])
+            ->name('receivables.import.preview');
+        Route::post('cuentas-por-cobrar/importar/confirmar', [ReceivableImportController::class, 'store'])
+            ->name('receivables.import.store');
 
         Route::post('cuentas-por-cobrar/{receivable}/cancelar', [ReceivableController::class, 'cancel'])
             ->name('receivables.cancel')

@@ -6,4 +6,5 @@ return [
     'tasa_mora_default' => 5,
     'dias_mora_base' => 30,
     'factura_max_kb' => 10240,
+    'import_max_kb' => 5120,
 ];

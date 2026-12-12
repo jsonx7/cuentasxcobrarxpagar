@@ -2,7 +2,7 @@
 
 Sistema de administración de **cuentas por cobrar** (clientes externos) y **cuentas por pagar** (proveedores), construido con **Laravel 13**, **PHP 8.3**, **MySQL/MariaDB**, **Tailwind CSS 4**, **Alpine.js 3**, **Vite 7** y **DomPDF**.
 
-UI, validaciones y mensajes en español. El plan de amortización mensual y la mora replican `interesmoratorio.xlsx`. El sistema inicia vacío: no trae importaciones de Excel ni el reporte "Cartera por fecha" del proyecto de préstamos.
+UI, validaciones y mensajes en español. El plan de amortización mensual y la mora replican `interesmoratorio.xlsx`. El sistema inicia vacío (sin datos de ejemplo) y no incluye el reporte "Cartera por fecha" del proyecto de préstamos. Los planes de pago existentes se pueden importar desde Excel al crear una cuenta por cobrar.
 
 ---
 
@@ -16,6 +16,7 @@ UI, validaciones y mensajes en español. El plan de amortización mensual y la m
   - Plan de amortización generado con la lógica mensual de `interesmoratorio.xlsx`, con vista previa en vivo.
   - Tasa de mora mensual configurable por contrato (por defecto 5 %).
   - Contratos inmutables: se crean, se cancelan o se eliminan (sin editar). Se pueden descargar el plan de pagos y el **estado de cuenta** (deuda + historial de pagos) en PDF.
+  - **Importación de planes desde Excel** (`/cuentas-por-cobrar/importar`): sube el archivo del cliente, elige si es persona natural o jurídica y revisa una vista previa antes de confirmar. Se crea el cliente (o se reutiliza por DUI/NIT) y el contrato con las cuotas **tal como vienen en el Excel**, sin recalcular PMT. El capital se valida con los valores exactos de las fórmulas, de modo que las diferencias de centavos por redondeo no bloquean la importación. Las filas marcadas `PAGADO` se registran como abonos históricos. Solo se lee la primera hoja; la plantilla descargable se genera al vuelo.
 - **Abonos**:
   - Solo en dinero. Se registra el monto, la fecha, el método, la referencia y las notas.
   - Se aplican primero a las cuotas más antiguas (FIFO) o a una cuota específica, mediante `payment_allocations`.
@@ -94,7 +95,7 @@ Referencias de la hoja:
 - Node.js 20+ y npm.
 - MySQL 8 o MariaDB 10.6+.
 
-Dependencias principales: `barryvdh/laravel-dompdf` (PDF). `phpoffice/phpspreadsheet` sigue en `composer.json` por compatibilidad histórica, pero el sistema no importa ni exporta Excel.
+Dependencias principales: `barryvdh/laravel-dompdf` (PDF) y `phpoffice/phpspreadsheet` (lectura de planes de pago en Excel y generación de la plantilla descargable).
 
 ---
 
@@ -154,7 +155,7 @@ php artisan test --filter=RolePermissionsTest
 vendor/bin/pint
 ```
 
-Los tests usan SQLite en memoria (`phpunit.xml`) y `RefreshDatabase`. Cubren la amortización de referencia, la mora del Excel, CRUD de clientes/proveedores, creación de contratos y su plan, abonos en dinero y mora con su reversión, validaciones, obligaciones por pagar, facturas PDF de los pagos (carga, reemplazo, descarga y borrado), PDF y permisos por rol.
+Los tests usan SQLite en memoria (`phpunit.xml`) y `RefreshDatabase`. Cubren la amortización de referencia, la mora del Excel, CRUD de clientes/proveedores, creación de contratos y su plan, abonos en dinero y mora con su reversión, validaciones, obligaciones por pagar, facturas PDF de los pagos (carga, reemplazo, descarga y borrado), importación de planes desde Excel (parser, cliente natural/jurídica, capital mayor al monto, duplicados, permisos y plantilla), PDF y permisos por rol.
 
 ---
 
@@ -235,11 +236,14 @@ app/
   Enums/                  Roles, frecuencias, estados y métodos de pago
   Http/Controllers/       Clientes, proveedores, cobros, abonos, pagos, reportes, usuarios
   Http/Requests/          Validaciones y normalización de DUI/montos
+  Imports/
+    ReceivablePlanParser  Lectura por etiquetas del Excel de planes de pago
   Models/                 Client, Supplier, Receivable, Installment, Payment, Payable, ...
   Services/
     AmortizationService   Plan mensual de interesmoratorio.xlsx
     MoraService           Mora de interesmoratorio.xlsx (5 % / 30, no capitalizada)
     ReceivableService     Contratos, abonos en dinero/mora y reversiones
+    ReceivableImportService Importación de clientes y contratos desde Excel
     PayableService        Obligaciones y pagos directos
     PayableInvoiceStorage Facturas PDF locales de los pagos (disco privado)
     ReceivableCodeGenerator / PayableCodeGenerator
