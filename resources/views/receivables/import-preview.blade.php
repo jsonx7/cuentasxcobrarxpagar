@@ -10,7 +10,17 @@
         $contrato = $plan['contrato'];
         $totales = $plan['totales'];
         $money = fn ($value) => '$'.number_format((float) $value, 2);
-        $fecha = fn ($value) => $value ? \Illuminate\Support\Carbon::parse($value)->format('d/m/Y') : '—';
+        $fecha = function ($value) {
+            if (! $value) {
+                return '—';
+            }
+
+            try {
+                return \Illuminate\Support\Carbon::parse($value)->format('d/m/Y');
+            } catch (\Throwable) {
+                return '—';
+            }
+        };
         $documento = $plan['tipo'] === 'natural' ? ($cliente['dui'] ?? '—') : ($cliente['nit'] ?? '—');
     @endphp
 
@@ -90,6 +100,13 @@
                     <div>
                         <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Monto del préstamo</dt>
                         <dd class="mt-1 text-sm font-semibold text-slate-800">{{ $money($contrato['monto']) }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Fecha de desembolso</dt>
+                        <dd class="mt-1 text-sm font-semibold text-slate-800">{{ $fecha($contrato['fecha_desembolso'] ?? null) }}</dd>
+                        @if (($plan['fecha_desembolso_calculada'] ?? false) && ! old('fecha_desembolso'))
+                            <dd class="text-xs text-slate-500">Calculada un mes antes de la primera cuota</dd>
+                        @endif
                     </div>
                     <div>
                         <dt class="text-xs font-medium uppercase tracking-wide text-slate-400">Tasa anual</dt>
@@ -192,7 +209,27 @@
                     <form method="POST" action="{{ route('receivables.import.store') }}" class="mt-4">
                         @csrf
                         <input type="hidden" name="token" value="{{ $plan['token'] }}">
-                        <button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500">
+
+                        <label for="fecha_desembolso" class="block text-xs font-medium uppercase tracking-wide text-slate-400">Fecha de desembolso</label>
+                        <input id="fecha_desembolso" name="fecha_desembolso" type="date" required
+                            value="{{ old('fecha_desembolso', $contrato['fecha_desembolso'] ?? '') }}"
+                            @if ($totales['primera_fecha']) max="{{ $totales['primera_fecha'] }}" @endif
+                            class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                        <p class="mt-1 text-xs text-slate-400">
+                            @if ($plan['fecha_desembolso_calculada'] ?? false)
+                                Se calculó un mes antes de la primera cuota; puedes cambiarla.
+                            @else
+                                Tomada del Excel; puedes cambiarla.
+                            @endif
+                            @if ($totales['primera_fecha'])
+                                No puede ser posterior al {{ $fecha($totales['primera_fecha']) }}.
+                            @endif
+                        </p>
+                        @if ($errors->has('fecha_desembolso'))
+                            <p class="mt-1 text-xs font-medium text-rose-600">{{ $errors->first('fecha_desembolso') }}</p>
+                        @endif
+
+                        <button type="submit" class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500">
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
                             Confirmar e importar
                         </button>

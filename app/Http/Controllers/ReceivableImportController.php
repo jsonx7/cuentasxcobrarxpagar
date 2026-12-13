@@ -9,6 +9,7 @@ use App\Imports\ReceivablePlanParser;
 use App\Services\ReceivableImportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
@@ -55,7 +56,7 @@ class ReceivableImportController extends Controller
     public function store(
         ConfirmReceivableImportRequest $request,
         ReceivableImportService $service,
-    ): RedirectResponse {
+    ): View|RedirectResponse {
         $plan = $request->session()->get('receivables.import');
         $token = (string) $request->validated('token');
 
@@ -78,6 +79,38 @@ class ReceivableImportController extends Controller
                 ->route('receivables.import.create')
                 ->with('error', 'El archivo tiene errores o el contrato ya existe. Corrige el Excel y vuelve a subirlo.');
         }
+
+        $fechaDesembolso = trim((string) $request->input('fecha_desembolso'));
+        $primeraFecha = (string) ($plan['totales']['primera_fecha'] ?? '');
+
+        $validator = Validator::make(
+            ['fecha_desembolso' => $fechaDesembolso],
+            [
+                'fecha_desembolso' => array_values(array_filter([
+                    'required',
+                    'date',
+                    $primeraFecha !== '' ? 'before_or_equal:'.$primeraFecha : null,
+                ])),
+            ],
+            [
+                'fecha_desembolso.required' => 'Indica la fecha de desembolso.',
+                'fecha_desembolso.date' => 'La fecha de desembolso no es válida.',
+                'fecha_desembolso.before_or_equal' => 'La fecha de desembolso no puede ser posterior a la primera fecha de pago'
+                    .($primeraFecha !== '' ? ' ('.Carbon::parse($primeraFecha)->format('d/m/Y').')' : '').'.',
+            ],
+            ['fecha_desembolso' => 'fecha de desembolso'],
+        );
+
+        if ($validator->fails()) {
+            $plan['contrato']['fecha_desembolso'] = $fechaDesembolso;
+            $request->session()->put('receivables.import', $plan);
+
+            return view('receivables.import-preview', ['plan' => $plan])
+                ->withErrors($validator);
+        }
+
+        $plan['contrato']['fecha_desembolso'] = Carbon::parse($fechaDesembolso)->toDateString();
+        $request->session()->put('receivables.import', $plan);
 
         try {
             $receivable = $service->import($plan, $request->user());

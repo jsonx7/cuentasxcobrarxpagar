@@ -8,6 +8,7 @@ use App\Enums\ReceivableModality;
 use App\Models\Client;
 use App\Models\Receivable;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -112,6 +113,24 @@ class ReceivableImportService
         $plazo = (int) $totales['cuotas'];
         $primeraFecha = $totales['primera_fecha'];
 
+        // La fecha de desembolso se toma del Excel; si no viene, se calcula un
+        // periodo mensual antes de la primera cuota (la vista previa la muestra
+        // y permite ajustarla).
+        $fechaDesembolso = $parsed['fecha_desembolso'] ?? null;
+        $fechaDesembolsoCalculada = false;
+
+        if ($fechaDesembolso === null && $primeraFecha !== null) {
+            $fechaDesembolso = Carbon::parse($primeraFecha)->subMonthsNoOverflow()->toDateString();
+            $fechaDesembolsoCalculada = true;
+        }
+
+        if ($fechaDesembolso !== null && $primeraFecha !== null
+            && Carbon::parse($fechaDesembolso)->gt(Carbon::parse($primeraFecha))) {
+            $warnings[] = 'La fecha de desembolso ('.Carbon::parse($fechaDesembolso)->format('d/m/Y')
+                .') es posterior a la primera fecha de pago ('.Carbon::parse($primeraFecha)->format('d/m/Y')
+                .'). Ajusta la fecha en la vista previa antes de confirmar.';
+        }
+
         $duplicado = null;
 
         if ($errors === [] && $existente !== null && $rows !== [] && $primeraFecha !== null) {
@@ -138,6 +157,7 @@ class ReceivableImportService
             'archivo' => $archivo,
             'hoja' => $parsed['hoja'],
             'hojas' => $parsed['hojas'],
+            'fecha_desembolso_calculada' => $fechaDesembolsoCalculada,
             'tipo' => $tipo->value,
             'tipo_label' => $tipo->label(),
             'cliente' => [
@@ -158,7 +178,7 @@ class ReceivableImportService
                 'interes_total' => (float) $totales['interes'],
                 'capital_total' => (float) $totales['capital'],
                 'fecha_primer_pago' => $primeraFecha,
-                'fecha_desembolso' => $parsed['fecha_desembolso'] ?? $primeraFecha,
+                'fecha_desembolso' => $fechaDesembolso,
                 'observaciones' => $parsed['concepto'] ?? null,
             ],
             'rows' => $rows,

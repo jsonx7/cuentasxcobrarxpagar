@@ -102,6 +102,7 @@ class ReceivablePlanImportTest extends TestCase
 
         $confirm = $this->actingAs($admin)->post(route('receivables.import.store'), [
             'token' => $plan['token'],
+            'fecha_desembolso' => $plan['contrato']['fecha_desembolso'],
         ]);
 
         $receivable = Receivable::query()->firstOrFail();
@@ -118,6 +119,7 @@ class ReceivablePlanImportTest extends TestCase
         $this->assertSame(ReceivableModality::Plan, $receivable->modalidad);
         $this->assertSame(ReceivableStatus::Activo, $receivable->estado);
         $this->assertSame('Préstamo personal', $receivable->observaciones);
+        $this->assertSame('2026-01-10', $receivable->fecha_desembolso->toDateString());
         $this->assertSame(3, $receivable->plazo);
         $this->assertEqualsWithDelta(300, (float) $receivable->monto, 0.001);
         $this->assertEqualsWithDelta(8, (float) $receivable->tasa_interes_anual, 0.001);
@@ -168,6 +170,7 @@ class ReceivablePlanImportTest extends TestCase
 
         $this->actingAs($admin)->post(route('receivables.import.store'), [
             'token' => $plan['token'],
+            'fecha_desembolso' => $plan['contrato']['fecha_desembolso'],
         ])->assertRedirect();
 
         $cliente = Client::query()->firstOrFail();
@@ -183,6 +186,81 @@ class ReceivablePlanImportTest extends TestCase
             'La hoja no trae NIT, NRC o representante legal completos; se usarán datos provisionales (NIT SIN-NIT-0001). Puedes editarlos después en Clientes.',
             $plan['warnings'],
         );
+    }
+
+    #[Test]
+    public function the_disbursement_date_is_calculated_when_the_workbook_omits_it(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $archivo = $this->uploadedWorkbook(['fecha_desembolso' => null]);
+
+        $preview = $this->actingAs($admin)->post(route('receivables.import.preview'), [
+            'tipo' => ClientType::Natural->value,
+            'archivo' => $archivo,
+        ]);
+
+        $preview->assertOk();
+        $preview->assertSee('Calculada un mes antes de la primera cuota');
+        $preview->assertSee('Se calculó un mes antes de la primera cuota; puedes cambiarla.');
+
+        $plan = $this->app['session']->get('receivables.import');
+        $this->assertTrue($plan['fecha_desembolso_calculada']);
+        $this->assertSame('2025-12-15', $plan['contrato']['fecha_desembolso']);
+
+        $this->actingAs($admin)->post(route('receivables.import.store'), [
+            'token' => $plan['token'],
+            'fecha_desembolso' => '2025-12-01',
+        ])->assertRedirect();
+
+        $receivable = Receivable::query()->firstOrFail();
+        $this->assertSame('2025-12-01', $receivable->fecha_desembolso->toDateString());
+    }
+
+    #[Test]
+    public function the_disbursement_date_cannot_be_after_the_first_payment(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('receivables.import.preview'), [
+            'tipo' => ClientType::Natural->value,
+            'archivo' => $this->uploadedWorkbook(),
+        ])->assertOk();
+
+        $plan = $this->app['session']->get('receivables.import');
+
+        $response = $this->actingAs($admin)->post(route('receivables.import.store'), [
+            'token' => $plan['token'],
+            'fecha_desembolso' => '2026-02-01',
+        ]);
+
+        $response->assertOk();
+        $response->assertSee('La fecha de desembolso no puede ser posterior a la primera fecha de pago (15/01/2026).');
+        $response->assertSee('Confirmar e importar');
+
+        $this->assertDatabaseCount('receivables', 0);
+        $this->assertDatabaseCount('clients', 0);
+    }
+
+    #[Test]
+    public function a_missing_disbursement_date_is_rejected(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('receivables.import.preview'), [
+            'tipo' => ClientType::Natural->value,
+            'archivo' => $this->uploadedWorkbook(),
+        ])->assertOk();
+
+        $plan = $this->app['session']->get('receivables.import');
+
+        $response = $this->actingAs($admin)->post(route('receivables.import.store'), [
+            'token' => $plan['token'],
+        ]);
+
+        $response->assertOk();
+        $response->assertSee('Indica la fecha de desembolso.');
+
+        $this->assertDatabaseCount('receivables', 0);
     }
 
     #[Test]
@@ -209,6 +287,7 @@ class ReceivablePlanImportTest extends TestCase
 
         $this->actingAs($admin)->post(route('receivables.import.store'), [
             'token' => $plan['token'],
+            'fecha_desembolso' => $plan['contrato']['fecha_desembolso'],
         ])->assertRedirect();
 
         $this->assertDatabaseCount('clients', 1);
@@ -279,6 +358,7 @@ class ReceivablePlanImportTest extends TestCase
 
         $this->actingAs($admin)->post(route('receivables.import.store'), [
             'token' => $plan['token'],
+            'fecha_desembolso' => $plan['contrato']['fecha_desembolso'],
         ])->assertRedirect();
 
         $receivable = Receivable::query()->firstOrFail();
@@ -304,6 +384,7 @@ class ReceivablePlanImportTest extends TestCase
 
         $this->actingAs($admin)->post(route('receivables.import.store'), [
             'token' => $plan['token'],
+            'fecha_desembolso' => $plan['contrato']['fecha_desembolso'],
         ])->assertRedirect();
 
         $this->actingAs($admin)->post(route('receivables.import.preview'), [
