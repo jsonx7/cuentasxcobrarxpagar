@@ -83,6 +83,7 @@ class MoraServiceTest extends TestCase
 
         $this->assertEqualsWithDelta(50, $totales['calculada'], 0.01);
         $this->assertEqualsWithDelta(20, $totales['pagada'], 0.01);
+        $this->assertEqualsWithDelta(0, $totales['exonerada'], 0.01);
         $this->assertEqualsWithDelta(30, $totales['pendiente'], 0.01);
     }
 
@@ -154,6 +155,38 @@ class MoraServiceTest extends TestCase
         // Al saldar la cuota se conserva la base proporcional del último saldo.
         $this->assertEqualsWithDelta(600, (float) $installment->mora_base, 0.01);
         $this->assertEqualsWithDelta(30, $service->calculate($installment, '2026-01-31'), 0.01);
+    }
+
+    #[Test]
+    public function exonerating_mora_zeroes_the_pending_amount_and_stops_accrual(): void
+    {
+        $installment = $this->overdueInstallment(
+            capital: 1000,
+            monto: 1000,
+            fechaVencimiento: '2026-01-01',
+        );
+        $installment->update([
+            'monto_pagado' => 1000,
+            'mora_base' => 1000,
+        ]);
+
+        $service = app(MoraService::class);
+        $receivable = $installment->receivable;
+
+        $this->assertEqualsWithDelta(50, $service->pendiente($installment, '2026-01-31'), 0.01);
+
+        $exonerada = $service->exonerar($receivable, '2026-01-31');
+
+        $installment->refresh();
+        $this->assertEqualsWithDelta(50, $exonerada, 0.01);
+        $this->assertEqualsWithDelta(50, (float) $installment->mora_exonerada, 0.01);
+        $this->assertSame('2026-01-31', $installment->mora_fecha_hasta->toDateString());
+        $this->assertEqualsWithDelta(0, $service->pendiente($installment, '2026-03-31'), 0.01);
+
+        $totales = $service->totales($receivable->fresh(), '2026-03-31');
+        $this->assertEqualsWithDelta(50, $totales['calculada'], 0.01);
+        $this->assertEqualsWithDelta(50, $totales['exonerada'], 0.01);
+        $this->assertEqualsWithDelta(0, $totales['pendiente'], 0.01);
     }
 
     private function overdueInstallment(

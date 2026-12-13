@@ -201,6 +201,22 @@ class ReceivableController extends Controller
             ->with('success', 'El contrato fue marcado como cancelado.');
     }
 
+    public function exonerarMora(Request $request, Receivable $receivable, ReceivableService $service): RedirectResponse
+    {
+        $data = $request->validate([
+            'motivo' => ['required', 'string', 'max:500'],
+        ], [
+            'motivo.required' => 'Indica el motivo de la exoneración.',
+            'motivo.max' => 'El motivo no puede superar los 500 caracteres.',
+        ]);
+
+        $exonerada = $service->exonerarMora($receivable, $request->user(), $data['motivo']);
+
+        return redirect()
+            ->route('receivables.show', $receivable)
+            ->with('success', 'Se exoneraron $'.number_format($exonerada, 2).' de mora. La cuenta queda cerrada.');
+    }
+
     public function destroy(Receivable $receivable, ReceivableService $service): RedirectResponse
     {
         $service->delete($receivable);

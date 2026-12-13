@@ -16,6 +16,7 @@ UI, validaciones y mensajes en español. El plan de amortización mensual y la m
   - Plan de amortización generado con la lógica mensual de `interesmoratorio.xlsx`, con vista previa en vivo.
   - Tasa de mora mensual configurable por contrato (por defecto 5 %).
   - Contratos inmutables: se crean, se cancelan o se eliminan (sin editar). Se pueden descargar el plan de pagos y el **estado de cuenta** (deuda + historial de pagos) en PDF.
+  - **Exoneración de mora**: cuando el contrato ya está **pagado en su totalidad** y aún tiene mora pendiente, un usuario operativo puede exonerarla indicando un motivo. La mora exonerada se guarda aparte (`installments.mora_exonerada`), no se registra como pago, deja de cobrarse y el contrato queda cerrado en estado **Pagado**.
   - **Importación de planes desde Excel** (`/cuentas-por-cobrar/importar`): sube el archivo del cliente, elige si es persona natural o jurídica y revisa una vista previa antes de confirmar. Se crea el cliente (o se reutiliza por DUI/NIT) y el contrato con las cuotas **tal como vienen en el Excel**, sin recalcular PMT. El capital se valida con los valores exactos de las fórmulas, de modo que las diferencias de centavos por redondeo no bloquean la importación. Las filas marcadas `PAGADO` se registran como abonos históricos. La fecha de desembolso se toma del Excel o, si falta, se calcula un mes antes de la primera cuota; la vista previa permite ajustarla y valida que no sea posterior a la primera fecha de pago. Solo se lee la primera hoja; la plantilla descargable se genera al vuelo.
 - **Abonos**:
   - Solo en dinero. Se registra el monto, la fecha, el método, la referencia y las notas.
@@ -76,6 +77,7 @@ mora = base × (tasa_mora_mensual / 100) / 30 × días_de_atraso
 - Solo se calcula cuando `fecha_vencimiento < fecha de cálculo` (días corridos, sin capitalización).
 - Tasa por defecto 5 % mensual; se puede sobreescribir en cada contrato.
 - La mora **nunca** se suma al capital del contrato: se controla en `installments.mora_pagada` y en abonos con `tipo='mora'`. Se puede pagar de forma opcional incluso después de cancelar el préstamo.
+- La mora **exonerada** se guarda en `installments.mora_exonerada` (no es un pago y no infla ingresos). Solo se permite cuando el contrato está pagado en su totalidad; fija `mora_fecha_hasta` para detener el conteo y deja el contrato en estado **Pagado**. La mora pendiente se calcula como `calculada - pagada - exonerada`.
 
 Referencias de la hoja:
 

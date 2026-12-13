@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'receivable_id', 'numero', 'fecha_vencimiento', 'monto', 'interes', 'capital',
     'saldo_pendiente', 'abono_extra', 'monto_pagado', 'mora_pagada',
-    'mora_base', 'mora_fecha_hasta',
+    'mora_base', 'mora_fecha_hasta', 'mora_exonerada',
 ])]
 class Installment extends Model
 {
@@ -36,6 +36,7 @@ class Installment extends Model
             'mora_pagada' => 'decimal:2',
             'mora_base' => 'decimal:4',
             'mora_fecha_hasta' => 'date',
+            'mora_exonerada' => 'decimal:2',
         ];
     }
 

@@ -154,6 +154,9 @@ Route::middleware('auth')->group(function () {
         Route::post('cuentas-por-cobrar/{receivable}/cancelar', [ReceivableController::class, 'cancel'])
             ->name('receivables.cancel')
             ->whereNumber('receivable');
+        Route::post('cuentas-por-cobrar/{receivable}/exonerar-mora', [ReceivableController::class, 'exonerarMora'])
+            ->name('receivables.exonerar-mora')
+            ->whereNumber('receivable');
         Route::post('cuentas-por-cobrar/{receivable}/abonos', [PaymentController::class, 'store'])
             ->name('payments.store')
             ->whereNumber('receivable');

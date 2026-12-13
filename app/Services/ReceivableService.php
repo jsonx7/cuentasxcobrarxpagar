@@ -453,6 +453,56 @@ class ReceivableService
         ]);
     }
 
+    /**
+     * Exonera la mora pendiente de un contrato pagado en su totalidad. No se
+     * registra como pago: la mora deja de cobrarse y la cuenta queda cerrada
+     * (sin cambiar su estado).
+     */
+    public function exonerarMora(Receivable $receivable, ?User $user = null, ?string $motivo = null): float
+    {
+        if ($receivable->isCancelado()) {
+            throw ValidationException::withMessages([
+                'estado' => 'No se puede exonerar la mora de un contrato cancelado.',
+            ]);
+        }
+
+        if ((float) $receivable->saldo_pendiente > 0.009) {
+            throw ValidationException::withMessages([
+                'estado' => 'La mora solo se puede exonerar cuando el contrato está pagado en su totalidad.',
+            ]);
+        }
+
+        $hasta = today();
+        $totales = $this->mora->totales($receivable, $hasta);
+
+        if ($totales['pendiente'] <= 0.004) {
+            throw ValidationException::withMessages([
+                'estado' => 'El contrato no tiene mora pendiente por exonerar.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($receivable, $user, $motivo, $hasta) {
+            $exonerada = $this->mora->exonerar($receivable, $hasta);
+
+            $registro = 'Mora exonerada el '.$hasta->format('d/m/Y')
+                .' por $'.number_format($exonerada, 2)
+                .($user !== null ? ' ('.$user->name.')' : '')
+                .($motivo !== null && trim($motivo) !== '' ? ': '.trim($motivo) : '');
+
+            $observaciones = trim(collect([
+                $receivable->observaciones,
+                $registro,
+            ])->filter()->implode("\n"));
+
+            $receivable->update(['observaciones' => $observaciones !== '' ? $observaciones : null]);
+
+            $receivable->refresh();
+            $this->syncStatus($receivable);
+
+            return $exonerada;
+        });
+    }
+
     public function delete(Receivable $receivable): void
     {
         if ($receivable->payments()->exists()) {

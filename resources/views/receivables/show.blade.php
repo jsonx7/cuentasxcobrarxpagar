@@ -57,6 +57,33 @@
                         Cobrar mora pendiente
                     </button>
                 @endif
+                @if ($user?->canWrite() && $receivable->isPagado() && $mora['pendiente'] > 0)
+                    <div x-data="{ open: false }">
+                        <button type="button" class="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-400" @click="open = true">
+                            Exonerar mora
+                        </button>
+
+                        <div x-show="open" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+                            <div class="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" @click="open = false"></div>
+                            <div class="relative w-full max-w-md rounded-2xl bg-white p-6 text-left shadow-2xl">
+                                <h3 class="text-base font-semibold text-slate-900">Exonerar mora</h3>
+                                <p class="mt-1 text-sm text-slate-500">
+                                    Se exonerarán <span class="font-semibold text-slate-700"><x-money :value="$mora['pendiente']" /></span> de mora pendiente.
+                                    El contrato ya está pagado, por lo que la cuenta queda cerrada y esa mora no se cobrará.
+                                </p>
+                                <form method="POST" action="{{ route('receivables.exonerar-mora', $receivable) }}" class="mt-4">
+                                    @csrf
+                                    <label for="motivo_exoneracion" class="block text-sm font-medium text-slate-700">Motivo <span class="text-rose-500">*</span></label>
+                                    <textarea id="motivo_exoneracion" name="motivo" rows="3" maxlength="500" required class="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" placeholder="Detalle del motivo de la exoneración…"></textarea>
+                                    <div class="mt-5 flex justify-end gap-2">
+                                        <button type="button" class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50" @click="open = false">Volver</button>
+                                        <button type="submit" class="rounded-lg bg-amber-500 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-amber-400">Confirmar exoneración</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -177,7 +204,7 @@
                 </div>
             </div>
 
-            <div class="grid gap-4 border-t border-slate-100 bg-rose-50/40 p-5 sm:grid-cols-3">
+            <div class="grid gap-4 border-t border-slate-100 bg-rose-50/40 p-5 {{ $mora['exonerada'] > 0 ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3' }}">
                 <div>
                     <p class="text-xs font-medium uppercase tracking-wide text-rose-700">Mora calculada</p>
                     <p class="mt-1 text-lg font-semibold text-rose-900"><x-money :value="$mora['calculada']" /></p>
@@ -190,6 +217,12 @@
                     <p class="text-xs font-medium uppercase tracking-wide text-rose-700">Mora pendiente</p>
                     <p class="mt-1 text-lg font-semibold text-rose-700"><x-money :value="$mora['pendiente']" /></p>
                 </div>
+                @if ($mora['exonerada'] > 0)
+                    <div>
+                        <p class="text-xs font-medium uppercase tracking-wide text-amber-700">Mora exonerada</p>
+                        <p class="mt-1 text-lg font-semibold text-amber-600"><x-money :value="$mora['exonerada']" /></p>
+                    </div>
+                @endif
             </div>
 
             <div class="border-t border-slate-100 px-5 py-4">

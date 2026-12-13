@@ -81,7 +81,48 @@ class MoraService
 
     public function pendiente(Installment $installment, CarbonInterface|string $hasta): float
     {
-        return max(round($this->calculate($installment, $hasta) - (float) $installment->mora_pagada, 2), 0.0);
+        return max(round(
+            $this->calculate($installment, $hasta)
+                - (float) $installment->mora_pagada
+                - (float) $installment->mora_exonerada,
+            2
+        ), 0.0);
+    }
+
+    /**
+     * Exonera la mora pendiente de todas las cuotas del contrato. El monto se
+     * guarda en `mora_exonerada` (no se registra como pago) y el conteo se
+     * detiene en la fecha indicada. Devuelve el total exonerado.
+     */
+    public function exonerar(Receivable $receivable, CarbonInterface|string $hasta): float
+    {
+        $hasta = Carbon::parse($hasta)->startOfDay();
+        $installments = $receivable->relationLoaded('installments')
+            ? $receivable->installments
+            : $receivable->installments()->get();
+
+        $exonerada = 0.0;
+
+        foreach ($installments as $installment) {
+            $installment->setRelation('receivable', $receivable);
+
+            $pendiente = $this->pendiente($installment, $hasta);
+
+            if ($pendiente <= 0.004) {
+                continue;
+            }
+
+            $installment->mora_exonerada = round((float) $installment->mora_exonerada + $pendiente, 2);
+            $exonerada += $pendiente;
+
+            if ($this->pendiente($installment, $hasta) <= 0.004) {
+                $installment->mora_fecha_hasta = $hasta->toDateString();
+            }
+
+            $installment->save();
+        }
+
+        return round($exonerada, 2);
     }
 
     /**
@@ -119,7 +160,7 @@ class MoraService
     }
 
     /**
-     * @return array{calculada: float, pagada: float, pendiente: float}
+     * @return array{calculada: float, pagada: float, exonerada: float, pendiente: float}
      */
     public function totales(Receivable $receivable, CarbonInterface|string $hasta): array
     {
@@ -129,6 +170,7 @@ class MoraService
 
         $calculada = 0.0;
         $pagada = 0.0;
+        $exonerada = 0.0;
         $pendiente = 0.0;
 
         foreach ($installments as $installment) {
@@ -136,12 +178,14 @@ class MoraService
 
             $calculada += $this->calculate($installment, $hasta);
             $pagada += (float) $installment->mora_pagada;
+            $exonerada += (float) $installment->mora_exonerada;
             $pendiente += $this->pendiente($installment, $hasta);
         }
 
         return [
             'calculada' => round($calculada, 2),
             'pagada' => round($pagada, 2),
+            'exonerada' => round($exonerada, 2),
             'pendiente' => round($pendiente, 2),
         ];
     }

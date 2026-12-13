@@ -144,6 +144,14 @@
                 </span>
             </td>
         </tr>
+        @if ($mora['exonerada'] > 0)
+            <tr>
+                <td colspan="4">
+                    <span class="title">Mora exonerada</span>
+                    <span class="value">${{ number_format($mora['exonerada'], 2) }} · No se cobra ni se suma al saldo del contrato.</span>
+                </td>
+            </tr>
+        @endif
     </table>
 
     <h2>Historial de pagos</h2>
@@ -192,7 +200,7 @@
 
     <div class="footer">
         <p>{{ config('app.name') }} · Estado generado por {{ auth()->user()?->name ?? 'Sistema' }} el {{ now()->format('d/m/Y H:i') }} · Montos en USD.</p>
-        <p>El saldo corresponde a cuotas (capital + intereses). La mora se calcula y se paga aparte; nunca se capitaliza ni se suma al saldo del contrato.</p>
+        <p>El saldo corresponde a cuotas (capital + intereses). La mora se calcula y se paga aparte; nunca se capitaliza ni se suma al saldo del contrato. La mora exonerada no se cobra.</p>
     </div>
 </body>
 </html>
