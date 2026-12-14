@@ -13,6 +13,10 @@ class AmortizationService
      * tasa mensual = tasa anual / 12, cuota = PMT y vencimientos mensuales
      * anclados al día del primer pago (equivalente a EDATE).
      *
+     * Los totales se calculan con el PMT exacto del Excel. Todas las cuotas
+     * salvo la última usan ese PMT redondeado; la última absorbe los centavos
+     * sobrantes para que capital, intereses y cuotas cuadren con los totales.
+     *
      * Las frecuencias semanal, bisemanal y quincenal se conservan solo para
      * contratos heredados; no alteran el cálculo del plan.
      *
@@ -38,54 +42,80 @@ class AmortizationService
 
         $tasaPeriodo = $tasaInteresAnual / 100 / 12;
 
-        $pago = $tasaPeriodo > 0
+        $pagoExacto = $tasaPeriodo > 0
             ? ($monto * $tasaPeriodo) / (1 - pow(1 + $tasaPeriodo, -$plazo))
             : $monto / $plazo;
+        $cuotaObjetivo = round($pagoExacto, 2);
+        $totalPagar = round($pagoExacto * $plazo, 2);
+        $interesTotal = round($totalPagar - $monto, 2);
 
-        $saldo = $monto;
+        $saldoExacto = $monto;
+        $saldoMostrado = $monto;
         $fechaBase = Carbon::parse($fechaPrimerPago)->startOfDay();
-        $interesTotal = 0.0;
-        $totalPagar = 0.0;
         $rows = [];
 
         for ($numero = 1; $numero <= $plazo; $numero++) {
             $fechaVencimiento = $fechaBase->copy()->addMonthsNoOverflow($numero - 1);
 
-            $interes = round($saldo * $tasaPeriodo, 2);
+            $interesExacto = $saldoExacto * $tasaPeriodo;
+            $capitalExacto = $numero === $plazo
+                ? $saldoExacto
+                : $pagoExacto - $interesExacto;
+
+            $interes = round($interesExacto, 2);
             $capital = $numero === $plazo
-                ? $saldo
-                : round($pago - $interes, 2);
+                ? 0.0
+                : round($cuotaObjetivo - $interes, 2);
 
-            if ($capital > $saldo) {
-                $capital = $saldo;
+            if ($numero < $plazo) {
+                if ($capital > $saldoMostrado) {
+                    $capital = $saldoMostrado;
+                }
+
+                if ($capital < 0) {
+                    $capital = 0.0;
+                }
+
+                $saldoMostrado = round($saldoMostrado - $capital, 2);
             }
-
-            if ($capital < 0) {
-                $capital = 0.0;
-            }
-
-            $montoCuota = round($capital + $interes, 2);
-            $saldo = round($saldo - $capital, 2);
 
             $rows[] = [
                 'numero' => $numero,
                 'fecha_vencimiento' => $fechaVencimiento->toDateString(),
-                'monto' => $montoCuota,
+                'monto' => $numero === $plazo
+                    ? round($interes + $capital, 2)
+                    : $cuotaObjetivo,
                 'interes' => $interes,
-                'capital' => round($capital, 2),
-                'saldo_pendiente' => max($saldo, 0),
+                'capital' => $capital,
+                'saldo_pendiente' => $numero === $plazo
+                    ? 0.0
+                    : max($saldoMostrado, 0),
                 'abono_extra' => 0,
                 'monto_pagado' => 0,
             ];
 
-            $interesTotal += $interes;
-            $totalPagar += $montoCuota;
+            $saldoExacto -= $capitalExacto;
         }
 
+        $capitales = array_column($rows, 'capital');
+        $intereses = array_column($rows, 'interes');
+        array_pop($capitales);
+        array_pop($intereses);
+
+        $ultimaFila = count($rows) - 1;
+
+        $rows[$ultimaFila]['capital'] = round($monto - round(array_sum($capitales), 2), 2);
+        $rows[$ultimaFila]['interes'] = round($interesTotal - round(array_sum($intereses), 2), 2);
+        $rows[$ultimaFila]['monto'] = round(
+            $rows[$ultimaFila]['capital'] + $rows[$ultimaFila]['interes'],
+            2,
+        );
+        $rows[$ultimaFila]['saldo_pendiente'] = 0.0;
+
         return [
-            'cuota' => round($pago, 2),
-            'interes_total' => round($interesTotal, 2),
-            'total_a_pagar' => round($totalPagar, 2),
+            'cuota' => $cuotaObjetivo,
+            'interes_total' => $interesTotal,
+            'total_a_pagar' => $totalPagar,
             'plazo' => $plazo,
             'tasa_interes_anual' => $tasaInteresAnual,
             'rows' => $rows,

@@ -121,11 +121,15 @@ document.addEventListener('alpine:init', () => {
             }
 
             const tasaPeriodo = tasa / 100 / 12;
-            const pago = tasaPeriodo > 0
+            const pagoExacto = tasaPeriodo > 0
                 ? (monto * tasaPeriodo) / (1 - Math.pow(1 + tasaPeriodo, -plazo))
                 : monto / plazo;
+            const cuotaObjetivo = round2(pagoExacto);
+            const total = round2(pagoExacto * plazo);
+            const interesTotal = round2(total - monto);
 
-            let saldo = round2(monto);
+            let saldoExacto = monto;
+            let saldoMostrado = monto;
             let fecha = parseDate(this.fechaPrimerPago);
             const rows = [];
 
@@ -144,29 +148,51 @@ document.addEventListener('alpine:init', () => {
                     ? addMonthsAnchored(fechaBase, numero - 1)
                     : null;
 
-                const interes = round2(saldo * tasaPeriodo);
-                let capital = numero === plazo ? saldo : round2(pago - interes);
+                const interesExacto = saldoExacto * tasaPeriodo;
+                const capitalExacto = numero === plazo
+                    ? saldoExacto
+                    : pagoExacto - interesExacto;
 
-                if (capital > saldo) {
-                    capital = saldo;
+                const interes = round2(interesExacto);
+                let capital = numero === plazo
+                    ? 0
+                    : round2(cuotaObjetivo - interes);
+
+                if (numero < plazo) {
+                    if (capital > saldoMostrado) {
+                        capital = saldoMostrado;
+                    }
+
+                    if (capital < 0) {
+                        capital = 0;
+                    }
+
+                    saldoMostrado = round2(saldoMostrado - capital);
                 }
-
-                if (capital < 0) {
-                    capital = 0;
-                }
-
-                const cuota = round2(capital + interes);
-                saldo = round2(saldo - capital);
 
                 rows.push({
                     numero,
                     fecha: formatDate(fechaVencimiento),
-                    cuota,
+                    cuota: numero === plazo
+                        ? round2(interes + capital)
+                        : cuotaObjetivo,
                     interes,
                     capital: round2(capital),
-                    saldo: Math.max(saldo, 0),
+                    saldo: numero === plazo ? 0 : Math.max(saldoMostrado, 0),
                 });
+
+                saldoExacto -= capitalExacto;
             }
+
+            const anteriores = rows.slice(0, -1);
+            const sumaCapitales = round2(anteriores.reduce((sum, row) => sum + row.capital, 0));
+            const sumaIntereses = round2(anteriores.reduce((sum, row) => sum + row.interes, 0));
+            const ultima = rows[rows.length - 1];
+
+            ultima.capital = round2(monto - sumaCapitales);
+            ultima.interes = round2(interesTotal - sumaIntereses);
+            ultima.cuota = round2(ultima.capital + ultima.interes);
+            ultima.saldo = 0;
 
             return rows;
         },

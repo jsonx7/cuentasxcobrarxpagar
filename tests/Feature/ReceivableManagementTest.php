@@ -59,6 +59,43 @@ class ReceivableManagementTest extends TestCase
     }
 
     #[Test]
+    public function a_generated_schedule_uses_the_exact_excel_total(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $client = $this->createClient();
+
+        $this->actingAs($admin)->post(route('receivables.store'), [
+            'client_id' => $client->id,
+            'monto' => 40000,
+            'tasa_interes_anual' => 9,
+            'tasa_mora_mensual' => 5,
+            'plazo' => 36,
+            'frecuencia' => PaymentFrequency::Mensual->value,
+            'fecha_desembolso' => '2025-12-31',
+            'fecha_primer_pago' => '2026-01-31',
+        ])->assertRedirect();
+
+        $receivable = Receivable::query()->firstOrFail();
+        $ultima = $receivable->installments()->orderByDesc('numero')->firstOrFail();
+
+        $montos = $receivable->installments()
+            ->orderBy('numero')
+            ->pluck('monto')
+            ->map(fn ($monto): float => round((float) $monto, 2))
+            ->all();
+
+        $this->assertEqualsWithDelta(1271.99, (float) $receivable->cuota, 0.01);
+        $this->assertEqualsWithDelta(5791.62, (float) $receivable->interes_total, 0.01);
+        $this->assertEqualsWithDelta(45791.62, (float) $receivable->total_a_pagar, 0.01);
+        $this->assertEqualsWithDelta(45791.62, (float) $receivable->installments()->sum('monto'), 0.01);
+        $this->assertCount(35, collect($montos)->filter(fn ($monto): bool => abs($monto - 1271.99) < 0.001));
+        $this->assertCount(0, collect($montos)->filter(fn ($monto): bool => abs($monto - 1271.98) < 0.001));
+        $this->assertEqualsWithDelta(1271.97, (float) $ultima->monto, 0.01);
+        $this->assertEqualsWithDelta(9.44, (float) $ultima->interes, 0.01);
+        $this->assertEqualsWithDelta(1262.53, (float) $ultima->capital, 0.01);
+    }
+
+    #[Test]
     public function a_custom_code_can_be_supported_when_creating_a_receivable(): void
     {
         $admin = User::factory()->admin()->create();
