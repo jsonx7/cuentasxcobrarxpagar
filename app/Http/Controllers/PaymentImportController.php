@@ -30,14 +30,16 @@ class PaymentImportController extends Controller
         $defaults = [
             'desde' => $request->query('desde', now()->startOfMonth()->toDateString()),
             'hasta' => $request->query('hasta', now()->endOfMonth()->toDateString()),
+            'q' => $request->query('q', ''),
         ];
 
-        $range = $this->validatedRange([
+        $filters = $this->validatedFilters([
             'desde' => $defaults['desde'] === '' ? null : $defaults['desde'],
             'hasta' => $defaults['hasta'] === '' ? null : $defaults['hasta'],
+            'q' => $defaults['q'] === '' ? null : $defaults['q'],
         ]);
 
-        $previewRows = $this->exportRows($range['desde'], $range['hasta']);
+        $previewRows = $this->exportRows($filters['desde'], $filters['hasta'], $filters['q']);
 
         return view('payments.import', [
             'defaults' => $defaults,
@@ -49,11 +51,12 @@ class PaymentImportController extends Controller
 
     public function template(Request $request): StreamedResponse
     {
-        $range = $this->validatedRange($request->only(['desde', 'hasta']));
-        $desde = $range['desde'];
-        $hasta = $range['hasta'];
+        $filters = $this->validatedFilters($request->only(['desde', 'hasta', 'q']));
+        $desde = $filters['desde'];
+        $hasta = $filters['hasta'];
+        $q = $filters['q'];
 
-        $rows = $this->exportRows($desde, $hasta);
+        $rows = $this->exportRows($desde, $hasta, $q);
 
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
@@ -106,7 +109,6 @@ class PaymentImportController extends Controller
         $sheet->getStyle('G2:G'.$last)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER_00);
         $sheet->getStyle('I2:I'.$last)->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_NUMBER_00);
 
-        // Validación de método
         $methodList = '"'.implode(',', array_keys(PaymentMethod::options())).'"';
         for ($r = 2; $r <= max($last, 200); $r++) {
             $validation = $sheet->getCell('J'.$r)->getDataValidation();
@@ -123,14 +125,12 @@ class PaymentImportController extends Controller
             $validation->setPrompt('Valores permitidos: '.implode(', ', array_keys(PaymentMethod::options())));
         }
 
-        // Columnas editables resaltadas suavemente
         $sheet->getStyle('H2:L'.max($last, 200))->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFFBEB');
 
         foreach (['A' => 10, 'B' => 16, 'C' => 34, 'D' => 18, 'E' => 10, 'F' => 16, 'G' => 14, 'H' => 14, 'I' => 14, 'J' => 16, 'K' => 20, 'L' => 36] as $col => $width) {
             $sheet->getColumnDimension($col)->setWidth($width);
         }
 
-        // Hoja de instrucciones
         $help = $spreadsheet->createSheet();
         $help->setTitle('Instrucciones');
         $help->setCellValue('A1', 'Cómo usar este archivo');
@@ -252,35 +252,44 @@ class PaymentImportController extends Controller
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{desde: string|null, hasta: string|null}
+     * @return array{desde: string|null, hasta: string|null, q: string|null}
      */
-    private function validatedRange(array $input): array
+    private function validatedFilters(array $input): array
     {
         $validated = validator($input, [
             'desde' => ['nullable', 'date'],
             'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
+            'q' => ['nullable', 'string', 'max:100'],
         ], [
             'desde.date' => 'La fecha inicial no es válida.',
             'hasta.date' => 'La fecha final no es válida.',
             'hasta.after_or_equal' => 'La fecha final debe ser igual o posterior a la inicial.',
+            'q.max' => 'La búsqueda no puede exceder 100 caracteres.',
         ])->validate();
+
+        $q = trim((string) ($validated['q'] ?? ''));
 
         return [
             'desde' => isset($validated['desde']) ? Carbon::parse($validated['desde'])->toDateString() : null,
             'hasta' => isset($validated['hasta']) ? Carbon::parse($validated['hasta'])->toDateString() : null,
+            'q' => $q !== '' ? $q : null,
         ];
     }
 
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function exportRows(?string $desde, ?string $hasta): array
+    private function exportRows(?string $desde, ?string $hasta, ?string $search = null): array
     {
         $query = Installment::query()
             ->with(['receivable.client'])
-            ->whereHas('receivable', function ($q) {
+            ->whereHas('receivable', function ($q) use ($search) {
                 $q->where('estado', '!=', ReceivableStatus::Cancelado->value)
-                    ->where('modalidad', '!=', ReceivableModality::Irregular->value);
+                    ->where('modalidad', '!=', ReceivableModality::Irregular->value)
+                    ->when($search, fn ($receivableQuery) => $receivableQuery->where(function ($match) use ($search) {
+                        $match->whereHas('client', fn ($clientQuery) => $clientQuery->search($search))
+                            ->orWhere('codigo', 'like', "%{$search}%");
+                    }));
             })
             ->whereRaw('(monto - monto_pagado) > 0.009')
             ->orderBy('fecha_vencimiento')

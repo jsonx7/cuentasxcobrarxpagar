@@ -6,6 +6,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\ReceivableModality;
 use App\Enums\ReceivableStatus;
 use App\Enums\UserRole;
+use App\Models\Client;
 use App\Models\Installment;
 use App\Models\Payment;
 use App\Models\Receivable;
@@ -68,7 +69,7 @@ class ReceivablePaymentImportTest extends TestCase
         ]));
 
         $preview->assertOk()
-            ->assertSee('Ver listado')
+            ->assertSee('Filtrar listado')
             ->assertSee('Listado previo a exportar');
 
         $previewRows = $preview->viewData('previewRows');
@@ -96,6 +97,102 @@ class ReceivablePaymentImportTest extends TestCase
         $this->assertSame($inRange->id, (int) $sheet->getCell('A2')->getCalculatedValue());
         $this->assertSame($receivable->codigo, $sheet->getCell('B2')->getCalculatedValue());
         $this->assertSame(100.0, (float) $sheet->getCell('G2')->getCalculatedValue());
+        $this->assertNull($sheet->getCell('A3')->getValue());
+    }
+
+    #[Test]
+    public function template_and_preview_can_be_filtered_by_client(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $clientA = Client::factory()->create(['nombre' => 'Cliente A']);
+        $clientB = Client::factory()->create(['nombre' => 'Cliente B']);
+
+        $receivableA = $this->createPlanReceivable(['client_id' => $clientA->id, 'monto' => 100, 'total_a_pagar' => 100]);
+        $receivableB = $this->createPlanReceivable(['client_id' => $clientB->id, 'monto' => 100, 'total_a_pagar' => 100]);
+
+        $cuotaA = $this->createInstallment($receivableA, 1, '2026-05-10', 100);
+        $this->createInstallment($receivableB, 1, '2026-05-10', 100);
+
+        $preview = $this->actingAs($admin)->get(route('payments.import.create', [
+            'desde' => '2026-05-01',
+            'hasta' => '2026-05-31',
+            'q' => 'Cliente A',
+        ]));
+
+        $preview->assertOk()
+            ->assertSee('Cliente A');
+
+        $previewRows = $preview->viewData('previewRows');
+        $this->assertCount(1, $previewRows);
+        $this->assertSame($cuotaA->id, $previewRows[0]['cuota_id']);
+        $this->assertSame($clientA->nombre, $previewRows[0]['cliente']);
+
+        $response = $this->actingAs($admin)->get(route('payments.import.template', [
+            'desde' => '2026-05-01',
+            'hasta' => '2026-05-31',
+            'q' => 'Cliente A',
+        ]));
+
+        $response->assertOk();
+
+        $path = tempnam(sys_get_temp_dir(), 'abonos-cliente').'.xlsx';
+        file_put_contents($path, $response->streamedContent());
+        $this->temporales[] = $path;
+
+        $sheet = IOFactory::load($path)->getActiveSheet();
+        $this->assertSame($cuotaA->id, (int) $sheet->getCell('A2')->getCalculatedValue());
+        $this->assertSame($clientA->nombre, $sheet->getCell('C2')->getCalculatedValue());
+        $this->assertNull($sheet->getCell('A3')->getValue());
+    }
+
+    #[Test]
+    public function template_and_preview_can_be_filtered_by_contract_code(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $receivableA = $this->createPlanReceivable([
+            'codigo' => 'CR-2026-0101',
+            'monto' => 100,
+            'total_a_pagar' => 100,
+        ]);
+        $receivableB = $this->createPlanReceivable([
+            'codigo' => 'CR-2026-0202',
+            'monto' => 100,
+            'total_a_pagar' => 100,
+        ]);
+
+        $cuotaA = $this->createInstallment($receivableA, 1, '2026-05-10', 100);
+        $this->createInstallment($receivableB, 1, '2026-05-10', 100);
+
+        $preview = $this->actingAs($admin)->get(route('payments.import.create', [
+            'desde' => '2026-05-01',
+            'hasta' => '2026-05-31',
+            'q' => 'CR-2026-0101',
+        ]));
+
+        $preview->assertOk()
+            ->assertSee('CR-2026-0101');
+
+        $previewRows = $preview->viewData('previewRows');
+        $this->assertCount(1, $previewRows);
+        $this->assertSame($cuotaA->id, $previewRows[0]['cuota_id']);
+        $this->assertSame('CR-2026-0101', $previewRows[0]['contrato_codigo']);
+
+        $response = $this->actingAs($admin)->get(route('payments.import.template', [
+            'desde' => '2026-05-01',
+            'hasta' => '2026-05-31',
+            'q' => 'CR-2026-0101',
+        ]));
+
+        $response->assertOk();
+
+        $path = tempnam(sys_get_temp_dir(), 'abonos-contrato').'.xlsx';
+        file_put_contents($path, $response->streamedContent());
+        $this->temporales[] = $path;
+
+        $sheet = IOFactory::load($path)->getActiveSheet();
+        $this->assertSame($cuotaA->id, (int) $sheet->getCell('A2')->getCalculatedValue());
+        $this->assertSame('CR-2026-0101', $sheet->getCell('B2')->getCalculatedValue());
         $this->assertNull($sheet->getCell('A3')->getValue());
     }
 

@@ -20,7 +20,7 @@
                 <h2 class="text-sm font-semibold text-slate-800">1. Descargar listado de cuotas por cobrar</h2>
                 <p class="mt-1 text-xs text-slate-500">El Excel incluye solo cuotas pendientes o vencidas de contratos activos (no Pagos Flexibles) dentro del rango de vencimiento, con el saldo pendiente de cada cuota. Primero aplica el rango para ver el listado y después descarga el archivo.</p>
 
-                <form method="GET" action="{{ route('payments.import.template') }}" class="mt-4 grid gap-4 sm:grid-cols-3">
+                <form method="GET" action="{{ route('payments.import.template') }}" class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <label class="block">
                         <span class="mb-1.5 block text-sm font-medium text-slate-700">Vencimiento desde</span>
                         <input type="date" name="desde" value="{{ old('desde', $defaults['desde']) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
@@ -29,21 +29,37 @@
                         <span class="mb-1.5 block text-sm font-medium text-slate-700">Vencimiento hasta</span>
                         <input type="date" name="hasta" value="{{ old('hasta', $defaults['hasta']) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
                     </label>
-                    <div class="flex flex-wrap items-end gap-2">
+                    <label class="block xl:col-span-2">
+                        <span class="mb-1.5 block text-sm font-medium text-slate-700">Cliente o contrato (opcional)</span>
+                        <input type="search" name="q" value="{{ old('q', $defaults['q'] ?? '') }}" placeholder="Buscar por cliente, DUI, NIT o número de contrato..."
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                        <p class="mt-1 text-xs text-slate-500">Si lo dejas vacío, se mostrarán todos los contratos.</p>
+                    </label>
+                    <div class="flex flex-wrap items-end gap-2 xl:col-span-4">
                         <button type="submit" name="accion" value="preview" formaction="{{ route('payments.import.create') }}" class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500">
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                            Ver listado
+                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                            Filtrar listado
                         </button>
                         <button type="submit" name="accion" value="download" formaction="{{ route('payments.import.template') }}" class="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100">
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
                             Descargar Excel
                         </button>
+                        @if (filled($defaults['q'] ?? null) || filled($defaults['desde'] ?? null) || filled($defaults['hasta'] ?? null))
+                            <a href="{{ route('payments.import.create') }}" class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+                                Limpiar
+                            </a>
+                        @endif
                     </div>
                 </form>
 
                 <div class="mt-6 border-t border-slate-200 pt-5">
                     <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                        <h3 class="text-sm font-semibold text-slate-800">Listado previo a exportar</h3>
+                        <div>
+                            <h3 class="text-sm font-semibold text-slate-800">Listado previo a exportar</h3>
+                            <p class="mt-0.5 text-xs text-slate-500">
+                                Filtro: <span class="font-medium text-slate-700">{{ filled($defaults['q'] ?? null) ? $defaults['q'] : 'Todos los contratos' }}</span>
+                            </p>
+                        </div>
                         <p class="text-xs text-slate-500">
                             {{ count($previewRows) }} cuota(s) · Saldo total
                             <span class="font-semibold text-slate-700">${{ number_format((float) ($previewTotal ?? 0), 2) }}</span>
