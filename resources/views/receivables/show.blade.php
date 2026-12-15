@@ -273,7 +273,7 @@
                     </div>
                 </div>
                 @if ($user?->canWrite())
-                    <button type="button" class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500" @click="show({ id: {{ $siguiente->id }}, monto: {{ $siguiente->saldo }} })">
+                    <button type="button" class="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500" @click="show({ id: {{ $siguiente->id }}, label: 'Cuota #{{ $siguiente->numero }}', monto: {{ $siguiente->saldo }} })">
                         Cobrar esta cuota
                     </button>
                 @endif
@@ -359,7 +359,7 @@
                                         @if ($receivable->isCancelado())
                                             —
                                         @elseif (! $installment->esta_pagada)
-                                            <button type="button" class="rounded-lg px-2 py-1 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50" @click="show({ id: {{ $installment->id }}, monto: {{ $installment->saldo }} })">
+                                            <button type="button" class="rounded-lg px-2 py-1 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50" @click="show({ id: {{ $installment->id }}, label: 'Cuota #{{ $installment->numero }}', monto: {{ $installment->saldo }} })">
                                                 Cobrar
                                             </button>
                                         @elseif (($moraPorCuota[$installment->id] ?? 0) > 0)
@@ -466,8 +466,13 @@
                             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"/></svg>
                         </span>
                         <div>
-                            <h3 id="payment-modal-title" class="text-base font-semibold text-slate-900">Registrar abono</h3>
-                            <p class="text-xs text-slate-500" x-show="installmentLabel">Aplicar a <span class="font-semibold text-slate-700" x-text="installmentLabel"></span></p>
+                            <h3 id="payment-modal-title" class="text-base font-semibold text-slate-900">
+                                Registrar abono
+                                <template x-if="installmentLabel">
+                                    <span class="text-indigo-600" x-text="'· ' + installmentLabel"></span>
+                                </template>
+                            </h3>
+                            <p class="text-xs text-slate-500" x-show="installmentLabel">El abono se aplicará a esta cuota; si supera su saldo, el excedente pasará a la(s) siguiente(s).</p>
                             <p class="text-xs text-slate-500" x-show="!installmentLabel">{{ $esIrregular ? 'Se aplica al saldo del contrato; la mora se registra aparte.' : 'Se distribuye en las cuotas pendientes más antiguas.' }}</p>
                         </div>
                     </div>
