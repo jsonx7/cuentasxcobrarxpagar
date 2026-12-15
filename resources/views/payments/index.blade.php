@@ -13,6 +13,23 @@
             || filled($filtros['metodo'] ?? null);
     @endphp
 
+    <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="text-sm text-slate-500">
+            <span class="inline-flex items-center rounded-full bg-white px-3 py-1 font-medium text-slate-700 ring-1 ring-slate-200">
+                {{ $payments->total() }} abono(s)
+            </span>
+        </div>
+
+        @if ($user?->canWrite())
+            <a href="{{ route('payments.import.create') }}" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"/></svg>
+                Importar abonos
+            </a>
+        @endif
+    </div>
+
+    @include('payments.partials.import-failures')
+
     <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <x-stat-card label="Total del período" :value="'$'.number_format((float) ($totales['total'] ?? 0), 2)" hint="Dinero + mora" tone="emerald" />
         <x-stat-card label="Abonos a cuotas" :value="'$'.number_format((float) ($totales['monto'] ?? 0), 2)" hint="Capital + intereses" tone="indigo" />

@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PayableController;
 use App\Http\Controllers\PayablePaymentController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\PaymentImportController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReceivableController;
 use App\Http\Controllers\ReceivableImportController;
@@ -71,6 +72,13 @@ Route::middleware('auth')->group(function () {
     Route::resource('abonos', PaymentController::class)
         ->only(['index'])
         ->names(['index' => 'payments.index']);
+
+    Route::get('abonos/importar', [PaymentImportController::class, 'create'])
+        ->name('payments.import.create')
+        ->middleware('role:admin,operador');
+    Route::get('abonos/importar/plantilla', [PaymentImportController::class, 'template'])
+        ->name('payments.import.template')
+        ->middleware('role:admin,operador');
 
     Route::resource('cuentas-por-pagar', PayableController::class)
         ->only(['index', 'show'])
@@ -163,6 +171,11 @@ Route::middleware('auth')->group(function () {
         Route::delete('abonos/{payment}', [PaymentController::class, 'destroy'])
             ->name('payments.destroy')
             ->whereNumber('payment');
+
+        Route::post('abonos/importar/vista-previa', [PaymentImportController::class, 'preview'])
+            ->name('payments.import.preview');
+        Route::post('abonos/importar', [PaymentImportController::class, 'store'])
+            ->name('payments.import.store');
 
         Route::resource('cuentas-por-pagar', PayableController::class)
             ->only(['create', 'store', 'destroy'])
