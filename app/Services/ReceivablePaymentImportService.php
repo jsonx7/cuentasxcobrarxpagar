@@ -34,6 +34,8 @@ class ReceivablePaymentImportService
         $validCount = 0;
         $invalidCount = 0;
         $totalMonto = 0.0;
+        /** @var array<int, float> $saldoDisponiblePorContrato */
+        $saldoDisponiblePorContrato = [];
 
         foreach ($rows as $row) {
             $rowErrors = $row['errors'] ?? [];
@@ -53,15 +55,30 @@ class ReceivablePaymentImportService
                 if ($receivable && ! $receivable->isIrregular() && ! $receivable->isCancelado()) {
                     // validar saldo actual
                     $saldoCuota = max((float) $installment->monto - (float) $installment->monto_pagado, 0);
+                    $saldoContrato = max((float) $receivable->saldo_pendiente, 0);
                     if ($saldoCuota <= 0.009) {
                         $rowErrors[] = 'La cuota ya está pagada.';
-                    } elseif (isset($row['monto']) && (float) $row['monto'] > $saldoCuota + 0.009) {
-                        $rowErrors[] = 'El monto ($'.number_format((float) $row['monto'], 2).') supera el saldo de la cuota ($'.number_format($saldoCuota, 2).').';
+                    } elseif (isset($row['monto']) && (float) $row['monto'] > $saldoContrato + 0.009) {
+                        $rowErrors[] = 'El monto ($'.number_format((float) $row['monto'], 2).') supera el saldo pendiente del contrato ($'.number_format($saldoContrato, 2).').';
                     }
 
                     if (empty($row['fecha_pago'])) {
                         // ya marcado por parser
                     }
+                }
+            }
+
+            if ($rowErrors === [] && $receivable && ! $receivable->isIrregular() && ! $receivable->isCancelado()
+                && isset($row['monto']) && (float) $row['monto'] > 0) {
+                $contratoId = $receivable->id;
+                $disponible = $saldoDisponiblePorContrato[$contratoId]
+                    ?? max((float) $receivable->saldo_pendiente, 0);
+                $monto = round((float) $row['monto'], 2);
+
+                if ($monto > $disponible + 0.009) {
+                    $rowErrors[] = 'El monto ($'.number_format($monto, 2).') supera el saldo pendiente disponible del contrato ($'.number_format($disponible, 2).').';
+                } else {
+                    $saldoDisponiblePorContrato[$contratoId] = round(max($disponible - $monto, 0), 2);
                 }
             }
 
@@ -152,12 +169,13 @@ class ReceivablePaymentImportService
                     }
 
                     $saldoCuota = max((float) $installment->monto - (float) $installment->monto_pagado, 0);
+                    $saldoContrato = max((float) $receivable->saldo_pendiente, 0);
                     $monto = round((float) $row['monto'], 2);
                     if ($saldoCuota <= 0.009) {
                         throw ValidationException::withMessages(['monto' => 'La cuota ya está pagada.']);
                     }
-                    if ($monto > $saldoCuota + 0.009) {
-                        throw ValidationException::withMessages(['monto' => 'El monto supera el saldo de la cuota ($'.number_format($saldoCuota, 2).').']);
+                    if ($monto > $saldoContrato + 0.009) {
+                        throw ValidationException::withMessages(['monto' => 'El monto supera el saldo pendiente del contrato ($'.number_format($saldoContrato, 2).').']);
                     }
 
                     // Validar método (solo opciones permitidas)

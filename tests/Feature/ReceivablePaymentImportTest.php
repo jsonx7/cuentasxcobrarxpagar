@@ -222,6 +222,8 @@ class ReceivablePaymentImportTest extends TestCase
         $plan = $preview->viewData('plan');
         $this->assertSame(1, $plan['totales']['validas']);
         $this->assertSame(2, $plan['totales']['invalidas']);
+        $errores = collect($plan['rows'])->pluck('errors')->flatten()->implode(' ');
+        $this->assertStringContainsString('saldo pendiente del contrato', $errores);
 
         $response = $this->actingAs($admin)->post(route('payments.import.store'), [
             'token' => $plan['token'],
@@ -242,6 +244,71 @@ class ReceivablePaymentImportTest extends TestCase
         $this->assertSame('50.00', $cuota1->fresh()->monto_pagado);
         $this->assertSame('0.00', $cuota2->fresh()->monto_pagado);
         $this->assertCount(2, session('import_failures'));
+    }
+
+    #[Test]
+    public function payment_larger_than_installment_balance_is_applied_to_next_installment(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $receivable = $this->createPlanReceivable(['monto' => 300, 'total_a_pagar' => 300]);
+        $cuota1 = $this->createInstallment($receivable, 1, '2026-05-10', 100);
+        $cuota2 = $this->createInstallment($receivable, 2, '2026-06-10', 100);
+        $cuota3 = $this->createInstallment($receivable, 3, '2026-07-10', 100);
+
+        $archivo = $this->uploadedPaymentsWorkbook([
+            [$cuota1->id, '2026-05-20', 150, 'efectivo', 'REF-EXCEDENTE', ''],
+        ]);
+
+        $preview = $this->actingAs($admin)->post(route('payments.import.preview'), ['archivo' => $archivo]);
+        $preview->assertOk();
+
+        $plan = $preview->viewData('plan');
+        $this->assertSame(1, $plan['totales']['validas']);
+        $this->assertSame(0, $plan['totales']['invalidas']);
+
+        $response = $this->actingAs($admin)->post(route('payments.import.store'), [
+            'token' => $plan['token'],
+        ]);
+
+        $response->assertRedirect(route('payments.index'));
+        $response->assertSessionHas('success');
+        $response->assertSessionMissing('import_failures');
+
+        $payment = Payment::query()->firstOrFail();
+        $this->assertSame('150.00', $payment->monto);
+        $this->assertSame(
+            [100.0, 50.0],
+            $payment->allocations()->where('tipo', 'cuota')->orderBy('installment_id')->pluck('monto')->map(fn ($monto) => (float) $monto)->all()
+        );
+
+        $this->assertSame('100.00', $cuota1->fresh()->monto_pagado);
+        $this->assertSame('50.00', $cuota2->fresh()->monto_pagado);
+        $this->assertSame('0.00', $cuota3->fresh()->monto_pagado);
+    }
+
+    #[Test]
+    public function imported_rows_cannot_exceed_the_contract_balance_in_total(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $receivable = $this->createPlanReceivable(['monto' => 300, 'total_a_pagar' => 300]);
+        $cuota1 = $this->createInstallment($receivable, 1, '2026-05-10', 100);
+        $cuota2 = $this->createInstallment($receivable, 2, '2026-06-10', 100);
+
+        $archivo = $this->uploadedPaymentsWorkbook([
+            [$cuota1->id, '2026-05-20', 150, 'efectivo', '', ''],
+            [$cuota2->id, '2026-06-11', 200, 'efectivo', '', ''],
+        ]);
+
+        $preview = $this->actingAs($admin)->post(route('payments.import.preview'), ['archivo' => $archivo]);
+        $preview->assertOk();
+
+        $plan = $preview->viewData('plan');
+        $this->assertSame(1, $plan['totales']['validas']);
+        $this->assertSame(1, $plan['totales']['invalidas']);
+        $errores = collect($plan['rows'])->pluck('errors')->flatten()->implode(' ');
+        $this->assertStringContainsString('saldo pendiente disponible del contrato', $errores);
     }
 
     #[Test]

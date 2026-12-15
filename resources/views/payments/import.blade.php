@@ -145,7 +145,8 @@
                     <li>Solo se listan cuotas <strong>pendientes/vencidas</strong> de contratos activos.</li>
                     <li>No se incluyen contratos en modalidad <strong>Pagos Flexibles</strong>.</li>
                     <li>Este archivo <strong>no registra mora</strong>, solo abonos a cuotas.</li>
-                    <li>El monto no puede superar el saldo pendiente mostrado en el Excel.</li>
+                    <li>El monto puede ser mayor al saldo de una cuota: el excedente se aplica a la(s) siguiente(s) cuota(s) pendiente(s) del mismo contrato.</li>
+                    <li>El monto no puede superar el saldo pendiente total del contrato.</li>
                     <li>No modifiques la columna <strong>Cuota ID</strong>.</li>
                     <li>Métodos válidos: {{ implode(', ', $metodos) }}.</li>
                 </ul>

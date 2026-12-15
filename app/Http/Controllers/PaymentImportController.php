@@ -139,7 +139,7 @@ class PaymentImportController extends Controller
             '1. Este listado incluye solo cuotas pendientes/vencidas de contratos activos (no Pagos Flexibles) dentro del rango de vencimiento seleccionado.',
             '2. Llena únicamente las filas que vas a cobrar: "Fecha pago", "Monto abono", "Metodo" (efectivo, transferencia, deposito, otro), "Referencia" y "Notas".',
             '3. No modifiques "Cuota ID" ni las columnas de identificación; se usan para aplicar el abono a la cuota correcta.',
-            '4. La columna "Saldo pendiente" muestra lo que falta por pagar en cada cuota; el abono no debe superarlo. Este archivo no registra mora.',
+            '4. La columna "Saldo pendiente" muestra lo que falta por pagar en cada cuota. El abono puede ser mayor: el excedente se aplica a las siguientes cuotas pendientes del mismo contrato, pero no puede superar el saldo pendiente total del contrato. Este archivo no registra mora.',
             '5. Deja en blanco "Monto abono" en las filas que no se cobrarán.',
             '6. Sube el archivo en Abonos > Importar abonos > Vista previa y confirma.',
         ];
