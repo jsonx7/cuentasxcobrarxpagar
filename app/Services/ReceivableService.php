@@ -337,7 +337,9 @@ class ReceivableService
                 }
 
                 // La base se toma antes de aplicar el abono. Si la cuota queda
-                // saldada, se guarda para que la mora siga contando días.
+                // saldada fuera de término, se guarda para que la mora siga contando
+                // días hasta que se pague. Si el pago fue a tiempo (o antes), no debe
+                // generarse mora aunque se registre tardíamente.
                 $baseCuota = $this->mora->base($installment);
                 $installment->mora_fecha_hasta = null;
 
@@ -349,8 +351,16 @@ class ReceivableService
 
                 $installment->monto_pagado = round((float) $installment->monto_pagado + $aplicado, 2);
 
-                if ($installment->saldo <= 0 && $baseCuota > 0) {
-                    $this->mora->guardarBase($installment, $baseCuota);
+                if ($installment->saldo <= 0) {
+                    $fechaVencimiento = Carbon::parse($installment->fecha_vencimiento)->startOfDay();
+                    $pagoATiempo = Carbon::parse($fechaPago)->startOfDay()->lte($fechaVencimiento);
+
+                    if ($pagoATiempo) {
+                        $installment->mora_base = null;
+                        $installment->mora_fecha_hasta = null;
+                    } elseif ($baseCuota > 0) {
+                        $this->mora->guardarBase($installment, $baseCuota);
+                    }
                 }
 
                 $installment->save();

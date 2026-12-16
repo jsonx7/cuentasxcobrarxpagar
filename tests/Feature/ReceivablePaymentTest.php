@@ -211,6 +211,57 @@ class ReceivablePaymentTest extends TestCase
     }
 
     #[Test]
+    public function a_payment_registered_late_but_paid_on_time_does_not_generate_mora(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $receivable = $this->receivableWithInstallments(
+            monto: 1000,
+            cuotas: 1,
+            fechaVencimiento: now()->subDays(10)->toDateString(),
+        );
+        $mora = app(MoraService::class);
+
+        $this->actingAs($admin)->post(route('payments.store', $receivable), [
+            'monto' => 1000,
+            'fecha_pago' => now()->subDays(10)->toDateString(),
+            'metodo' => PaymentMethod::Efectivo->value,
+        ])->assertRedirect(route('receivables.show', $receivable));
+
+        $installment = $receivable->installments()->firstOrFail()->fresh();
+
+        $this->assertEqualsWithDelta(0, $installment->saldo, 0.01);
+        $this->assertNull($installment->mora_base);
+        $this->assertNull($installment->mora_fecha_hasta);
+        $this->assertEqualsWithDelta(0, $mora->calculate($installment, today()), 0.01);
+        $this->assertEqualsWithDelta(0, $mora->pendiente($installment, today()), 0.01);
+        $this->assertSame(ReceivableStatus::Pagado, $receivable->fresh()->estado);
+    }
+
+    #[Test]
+    public function a_payment_registered_late_but_paid_before_due_date_does_not_generate_mora(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $receivable = $this->receivableWithInstallments(
+            monto: 1000,
+            cuotas: 1,
+            fechaVencimiento: now()->subDays(5)->toDateString(),
+        );
+        $mora = app(MoraService::class);
+
+        $this->actingAs($admin)->post(route('payments.store', $receivable), [
+            'monto' => 1000,
+            'fecha_pago' => now()->subDays(8)->toDateString(),
+            'metodo' => PaymentMethod::Efectivo->value,
+        ])->assertRedirect(route('receivables.show', $receivable));
+
+        $installment = $receivable->installments()->firstOrFail()->fresh();
+
+        $this->assertEqualsWithDelta(0, $installment->saldo, 0.01);
+        $this->assertNull($installment->mora_base);
+        $this->assertEqualsWithDelta(0, $mora->pendiente($installment, today()), 0.01);
+    }
+
+    #[Test]
     public function a_partial_mora_payment_keeps_the_base_and_the_remainder_keeps_growing(): void
     {
         $admin = User::factory()->admin()->create();
