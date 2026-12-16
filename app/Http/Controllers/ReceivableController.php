@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\PaymentFrequency;
 use App\Enums\PaymentMethod;
 use App\Enums\ReceivableModality;
+use App\Enums\ReceivablePlanType;
 use App\Enums\ReceivableStatus;
 use App\Http\Requests\StoreReceivableRequest;
 use App\Models\Client;
@@ -104,6 +105,7 @@ class ReceivableController extends Controller
             'clients' => Client::query()->active()->orderBy('nombre')->get(),
             'frecuenciaDefault' => $frecuencia,
             'modalidadDefault' => ReceivableModality::Plan,
+            'tipoPlanDefault' => ReceivablePlanType::Tasa12,
             'fechaDesembolso' => now()->toDateString(),
             'fechaPrimerPago' => now()->addMonthNoOverflow()->toDateString(),
             'fechaVencimiento' => now()->addMonthNoOverflow()->toDateString(),

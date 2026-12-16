@@ -53,7 +53,7 @@
                 <td>
                     <span class="brand">CR</span>
                     <h1 style="margin-top: 8px;">{{ $receivable->isIrregular() ? 'Contrato de pagos flexibles' : 'Plan de pagos' }}</h1>
-                    <p class="muted">{{ config('app.name') }}</p>
+                   <!--  <p class="muted">{{ config('app.name') }}</p> -->
                 </td>
                 <td class="code">
                     {{ $receivable->codigo }}<br>
@@ -127,7 +127,8 @@
                     @if ($receivable->isIrregular())
                         {{ $receivable->plazo }} mes(es) · Pagos Flexibles
                     @else
-                        {{ $receivable->plazo }} cuota(s) · {{ $receivable->frecuencia->shortLabel() }}
+                        {{ $receivable->plazo }} cuota(s) · {{ $receivable->frecuencia->shortLabel() }}<br>
+                       <!--  <span class="small muted">{{ $receivable->tipo_plan->label() }}</span> -->
                     @endif
                 </span>
             </td>

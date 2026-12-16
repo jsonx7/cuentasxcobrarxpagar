@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\PaymentFrequency;
 use App\Enums\PaymentMethod;
 use App\Enums\ReceivableModality;
+use App\Enums\ReceivablePlanType;
 use App\Enums\ReceivableStatus;
 use App\Enums\UserRole;
 use App\Models\Client;
@@ -50,12 +51,49 @@ class ReceivableManagementTest extends TestCase
         $response->assertRedirect(route('receivables.show', $receivable));
         $this->assertSame('CR-'.now()->year.'-0001', $receivable->codigo);
         $this->assertSame(ReceivableStatus::Activo, $receivable->estado);
+        $this->assertSame(ReceivablePlanType::Tasa12, $receivable->tipo_plan);
         $this->assertCount(30, $receivable->installments);
         $this->assertEqualsWithDelta(1500, (float) $receivable->monto, 0.01);
         $this->assertEqualsWithDelta(55.33, (float) $receivable->cuota, 0.01);
         $this->assertEqualsWithDelta(10.00, (float) $receivable->installments()->orderBy('numero')->first()->interes, 0.001);
         $this->assertSame('2026-01-08', $receivable->installments()->orderBy('numero')->first()->fecha_vencimiento->toDateString());
         $this->assertSame('2026-02-08', $receivable->installments()->where('numero', 2)->firstOrFail()->fecha_vencimiento->toDateString());
+    }
+
+    #[Test]
+    public function a_daily_rate_plan_can_be_created_with_weekly_installments(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $client = $this->createClient();
+
+        $this->actingAs($admin)->get(route('receivables.create'))
+            ->assertOk()
+            ->assertSee('Plan (tasa diaria /365)')
+            ->assertSee('Bisemanal');
+
+        $this->actingAs($admin)->post(route('receivables.store'), [
+            'client_id' => $client->id,
+            'monto' => 1500,
+            'tasa_interes_anual' => 8,
+            'tasa_mora_mensual' => 5,
+            'plazo' => 30,
+            'frecuencia' => PaymentFrequency::Semanal->value,
+            'tipo_plan' => ReceivablePlanType::Tasa365->value,
+            'fecha_desembolso' => '2026-11-03',
+            'fecha_primer_pago' => '2026-11-07',
+        ])->assertRedirect();
+
+        $receivable = Receivable::query()->firstOrFail();
+        $cuotas = $receivable->installments()->orderBy('numero')->get();
+
+        $this->assertSame(ReceivablePlanType::Tasa365, $receivable->tipo_plan);
+        $this->assertCount(30, $cuotas);
+        $this->assertEqualsWithDelta(50.17, (float) $receivable->cuota, 0.01);
+        $this->assertEqualsWithDelta(0.33, (float) $cuotas[0]->interes, 0.001);
+        $this->assertEqualsWithDelta(1450.16, (float) $cuotas[0]->saldo_pendiente, 0.01);
+        $this->assertSame('2026-11-07', $cuotas[0]->fecha_vencimiento->toDateString());
+        $this->assertSame('2026-11-14', $cuotas[1]->fecha_vencimiento->toDateString());
+        $this->assertEqualsWithDelta(1505.10, (float) $receivable->total_a_pagar, 0.01);
     }
 
     #[Test]

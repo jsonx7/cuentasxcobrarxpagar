@@ -3,22 +3,21 @@
 namespace App\Services;
 
 use App\Enums\PaymentFrequency;
+use App\Enums\ReceivablePlanType;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
 class AmortizationService
 {
     /**
-     * Genera el plan de pagos con la lógica de amortización de interesmoratorio.xlsx:
-     * tasa mensual = tasa anual / 12, cuota = PMT y vencimientos mensuales
-     * anclados al día del primer pago (equivalente a EDATE).
+     * Genera el plan de pagos. La tasa periódica depende del tipo de plan:
+     * tasa anual / 12 (interesmoratorio.xlsx) o tasa anual / 365 (plandepago.xlsx).
+     * La cuota se obtiene con PMT y los vencimientos respetan la frecuencia
+     * elegida; en mensual se conserva el día del primer pago (equivalente a EDATE).
      *
      * Los totales se calculan con el PMT exacto del Excel. Todas las cuotas
      * salvo la última usan ese PMT redondeado; la última absorbe los centavos
      * sobrantes para que capital, intereses y cuotas cuadren con los totales.
-     *
-     * Las frecuencias semanal, bisemanal y quincenal se conservan solo para
-     * contratos heredados; no alteran el cálculo del plan.
      *
      * @return array{
      *     cuota: float,
@@ -35,12 +34,13 @@ class AmortizationService
         int $plazo,
         PaymentFrequency $frecuencia,
         CarbonInterface|string $fechaPrimerPago,
+        ReceivablePlanType $tipoPlan = ReceivablePlanType::Tasa12,
     ): array {
         $monto = round($monto, 2);
         $tasaInteresAnual = round($tasaInteresAnual, 2);
         $plazo = max(1, $frecuencia->isSinglePayment() ? 1 : $plazo);
 
-        $tasaPeriodo = $tasaInteresAnual / 100 / 12;
+        $tasaPeriodo = $tipoPlan->periodicRate($tasaInteresAnual);
 
         $pagoExacto = $tasaPeriodo > 0
             ? ($monto * $tasaPeriodo) / (1 - pow(1 + $tasaPeriodo, -$plazo))
@@ -55,7 +55,7 @@ class AmortizationService
         $rows = [];
 
         for ($numero = 1; $numero <= $plazo; $numero++) {
-            $fechaVencimiento = $fechaBase->copy()->addMonthsNoOverflow($numero - 1);
+            $fechaVencimiento = $this->fechaVencimiento($frecuencia, $fechaBase, $numero);
 
             $interesExacto = $saldoExacto * $tasaPeriodo;
             $capitalExacto = $numero === $plazo
@@ -120,5 +120,23 @@ class AmortizationService
             'tasa_interes_anual' => $tasaInteresAnual,
             'rows' => $rows,
         ];
+    }
+
+    private function fechaVencimiento(
+        PaymentFrequency $frecuencia,
+        CarbonInterface $fechaBase,
+        int $numero,
+    ): CarbonInterface {
+        if ($numero === 1 || $frecuencia->isSinglePayment()) {
+            return $fechaBase->copy();
+        }
+
+        $dias = $frecuencia->daysBetween();
+
+        if ($dias !== null) {
+            return $fechaBase->copy()->addDays($dias * ($numero - 1));
+        }
+
+        return $fechaBase->copy()->addMonthsNoOverflow($numero - 1);
     }
 }

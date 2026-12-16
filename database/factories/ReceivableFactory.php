@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\PaymentFrequency;
+use App\Enums\ReceivablePlanType;
 use App\Enums\ReceivableStatus;
 use App\Models\Client;
 use App\Models\Receivable;
@@ -28,6 +29,7 @@ class ReceivableFactory extends Factory
             'plazo' => 10,
             'frecuencia' => PaymentFrequency::Mensual,
             'modalidad' => 'plan',
+            'tipo_plan' => ReceivablePlanType::Tasa12,
             'fecha_desembolso' => '2026-01-01',
             'fecha_primer_pago' => '2026-02-01',
             'fecha_vencimiento' => null,

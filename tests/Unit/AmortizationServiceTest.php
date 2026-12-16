@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Enums\PaymentFrequency;
+use App\Enums\ReceivablePlanType;
 use App\Services\AmortizationService;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -142,9 +143,11 @@ class AmortizationServiceTest extends TestCase
     }
 
     #[Test]
-    public function legacy_frequencies_still_generate_monthly_dates(): void
+    public function non_monthly_frequencies_generate_dates_from_the_first_payment(): void
     {
-        $plan = app(AmortizationService::class)->build(
+        $service = app(AmortizationService::class);
+
+        $bisemanal = $service->build(
             monto: 1200,
             tasaInteresAnual: 8,
             plazo: 3,
@@ -152,10 +155,73 @@ class AmortizationServiceTest extends TestCase
             fechaPrimerPago: '2026-01-05',
         );
 
-        $this->assertCount(3, $plan['rows']);
-        $this->assertSame('2026-01-05', $plan['rows'][0]['fecha_vencimiento']);
-        $this->assertSame('2026-02-05', $plan['rows'][1]['fecha_vencimiento']);
-        $this->assertSame('2026-03-05', $plan['rows'][2]['fecha_vencimiento']);
+        $this->assertSame('2026-01-05', $bisemanal['rows'][0]['fecha_vencimiento']);
+        $this->assertSame('2026-01-19', $bisemanal['rows'][1]['fecha_vencimiento']);
+        $this->assertSame('2026-02-02', $bisemanal['rows'][2]['fecha_vencimiento']);
+
+        $semanal = $service->build(
+            monto: 1200,
+            tasaInteresAnual: 8,
+            plazo: 3,
+            frecuencia: PaymentFrequency::Semanal,
+            fechaPrimerPago: '2026-01-05',
+        );
+
+        $this->assertSame('2026-01-12', $semanal['rows'][1]['fecha_vencimiento']);
+        $this->assertSame('2026-01-19', $semanal['rows'][2]['fecha_vencimiento']);
+
+        $quincenal = $service->build(
+            monto: 1200,
+            tasaInteresAnual: 8,
+            plazo: 3,
+            frecuencia: PaymentFrequency::Quincenal,
+            fechaPrimerPago: '2026-01-05',
+        );
+
+        $this->assertSame('2026-01-20', $quincenal['rows'][1]['fecha_vencimiento']);
+        $this->assertSame('2026-02-04', $quincenal['rows'][2]['fecha_vencimiento']);
+    }
+
+    #[Test]
+    public function it_matches_the_daily_rate_plan_from_plandepago(): void
+    {
+        $plan = app(AmortizationService::class)->build(
+            monto: 1500,
+            tasaInteresAnual: 8,
+            plazo: 30,
+            frecuencia: PaymentFrequency::Semanal,
+            fechaPrimerPago: '2026-11-07',
+            tipoPlan: ReceivablePlanType::Tasa365,
+        );
+
+        $this->assertCount(30, $plan['rows']);
+        $this->assertEqualsWithDelta(50.17, $plan['cuota'], 0.01);
+        $this->assertEqualsWithDelta(0.33, $plan['rows'][0]['interes'], 0.001);
+        $this->assertEqualsWithDelta(49.84, $plan['rows'][0]['capital'], 0.01);
+        $this->assertEqualsWithDelta(1450.16, $plan['rows'][0]['saldo_pendiente'], 0.01);
+        $this->assertEqualsWithDelta(5.10, $plan['interes_total'], 0.01);
+        $this->assertEqualsWithDelta(1505.10, $plan['total_a_pagar'], 0.01);
+        $this->assertSame('2026-11-07', $plan['rows'][0]['fecha_vencimiento']);
+        $this->assertSame('2026-11-14', $plan['rows'][1]['fecha_vencimiento']);
+        $this->assertSame('2027-05-29', $plan['rows'][29]['fecha_vencimiento']);
+        $this->assertEqualsWithDelta(0, $plan['rows'][29]['saldo_pendiente'], 0.001);
+        $this->assertEqualsWithDelta(
+            $plan['total_a_pagar'],
+            array_sum(array_column($plan['rows'], 'monto')),
+            0.01,
+        );
+    }
+
+    #[Test]
+    public function the_form_offers_all_standard_frequencies(): void
+    {
+        $this->assertSame([
+            'unico' => 'Un solo pago',
+            'semanal' => 'Semanal',
+            'bisemanal' => 'Bisemanal',
+            'quincenal' => 'Quincenal',
+            'mensual' => 'Mensual',
+        ], PaymentFrequency::createOptions());
     }
 
     #[Test]

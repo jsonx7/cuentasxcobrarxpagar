@@ -33,6 +33,7 @@
                 'tasaMora' => $tasaMoraInicial,
                 'plazo' => old('plazo', 30),
                 'frecuencia' => old('frecuencia', $frecuenciaDefault?->value ?? 'mensual'),
+                'tipoPlan' => old('tipo_plan', $tipoPlanDefault?->value ?? 'tasa12'),
                 'modalidad' => old('modalidad', $modalidadDefault?->value ?? 'plan'),
                 'fechaDesembolso' => old('fecha_desembolso', $fechaDesembolso),
                 'fechaPrimerPago' => old('fecha_primer_pago', $fechaPrimerPago),
@@ -47,7 +48,8 @@
                     <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
                         <div class="border-b border-slate-100 px-5 py-4">
                             <h2 class="text-sm font-semibold text-slate-800">Datos del contrato</h2>
-                            <p class="text-xs text-slate-500" x-show="!isIrregular">El interés se calcula por mes: saldo × tasa anual ÷ 12.</p>
+                            <p class="text-xs text-slate-500" x-show="!isIrregular && tipoPlan === 'tasa12'">El interés se calcula por mes: saldo × tasa anual ÷ 12.</p>
+                            <p class="text-xs text-slate-500" x-show="!isIrregular && tipoPlan === 'tasa365'">El interés se calcula por cuota: saldo × tasa anual ÷ 365.</p>
                             <p class="text-xs text-amber-600" x-show="isIrregular" x-cloak>Sin intereses ordinarios: solo el monto del contrato y la mora al vencer.</p>
                         </div>
 
@@ -72,7 +74,7 @@
                                         <option value="{{ $value }}">{{ $label }}</option>
                                     @endforeach
                                 </select>
-                                <p class="mt-1 text-xs text-slate-400" x-show="!isIrregular">Se genera un plan de cuotas con vencimientos mensuales.</p>
+                                <p class="mt-1 text-xs text-slate-400" x-show="!isIrregular">Se genera un plan de cuotas según la frecuencia elegida.</p>
                                 <p class="mt-1 text-xs text-amber-600" x-show="isIrregular" x-cloak>Sin plan de cuotas: solo abonos. La mora se calcula al vencer el plazo.</p>
                                 <x-input-error name="modalidad" />
                             </div>
@@ -107,6 +109,19 @@
                                 <x-input-error name="tasa_interes_anual" />
                             </div>
 
+                            <div x-show="!isIrregular">
+                                <label for="tipo_plan" class="block text-sm font-medium text-slate-700">Tipo de plan <span class="text-rose-500" x-show="!isIrregular">*</span></label>
+                                <select id="tipo_plan" name="tipo_plan" x-model="tipoPlan" x-bind:required="!isIrregular" x-bind:disabled="isIrregular"
+                                    class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-100">
+                                    @foreach (\App\Enums\ReceivablePlanType::options() as $value => $label)
+                                        <option value="{{ $value }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                                <p class="mt-1 text-xs text-slate-400" x-show="tipoPlan === 'tasa12'">PMT y cuota con tasa anual ÷ 12; interés = saldo × tasa anual ÷ 12.</p>
+                                <p class="mt-1 text-xs text-slate-400" x-show="tipoPlan === 'tasa365'">PMT y cuota con tasa anual ÷ 365; interés = saldo × tasa anual ÷ 365.</p>
+                                <x-input-error name="tipo_plan" />
+                            </div>
+
                             <div>
                                 <label for="tasa_mora_mensual" class="block text-sm font-medium text-slate-700">Tasa de mora mensual <span class="text-rose-500">*</span></label>
                                 <div class="relative mt-1.5">
@@ -128,7 +143,7 @@
                                         <option value="{{ $value }}">{{ $label }}</option>
                                     @endforeach
                                 </select>
-                                <p class="mt-1 text-xs text-slate-400">El plan se genera con vencimientos mensuales; el pago único crea una sola cuota.</p>
+                                <p class="mt-1 text-xs text-slate-400">Los vencimientos siguen la frecuencia elegida; el pago único crea una sola cuota.</p>
                                 <x-input-error name="frecuencia" />
                             </div>
 
@@ -140,7 +155,7 @@
                                 </label>
                                 <input id="plazo" name="plazo" type="number" min="1" max="520" x-model="plazo" x-bind:disabled="isSingle" x-bind:readonly="isSingle"
                                     class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500">
-                                <p class="mt-1 text-xs text-slate-400" x-show="!isIrregular && !isSingle">Número de cuotas mensuales del plan.</p>
+                                <p class="mt-1 text-xs text-slate-400" x-show="!isIrregular && !isSingle">Número de cuotas del plan, según la frecuencia elegida.</p>
                                 <p class="mt-1 text-xs text-slate-400" x-show="isSingle">Con pago único el plan tiene una sola cuota.</p>
                                 <p class="mt-1 text-xs text-slate-400" x-show="isIrregular" x-cloak>Plazo referencial en meses; el vencimiento se indica aparte.</p>
                                 <x-input-error name="plazo" />
@@ -258,7 +273,7 @@
                             <p class="text-xs font-medium uppercase tracking-wide text-indigo-200">Cuota estimada</p>
                             <p class="mt-1 text-2xl font-semibold" x-text="money(summary.cuota)"></p>
                             <p class="mt-1 text-xs text-indigo-200">
-                                <span x-text="frecuencia === 'unico' ? 'Pago único' : 'Cada mes'"></span>
+                                <span x-text="frecuenciaLabel"></span>
                             </p>
                         </div>
                         <dl class="divide-y divide-slate-100 text-sm">
@@ -275,8 +290,8 @@
                                 <dd class="font-medium text-slate-800"><span x-text="summary.plazo"></span></dd>
                             </div>
                             <div class="flex items-center justify-between px-5 py-3">
-                                <dt class="text-slate-500">Tasa aplicada</dt>
-                                <dd class="font-medium text-slate-800"><span x-text="number(tasa)"></span>% anual</dd>
+                                <dt class="text-slate-500">Tasa / plan</dt>
+                                <dd class="font-medium text-slate-800"><span x-text="number(tasa)"></span>% anual · <span x-text="tipoPlan === 'tasa365' ? 'Tasa /365' : 'Tasa /12'"></span></dd>
                             </div>
                             <div class="flex items-center justify-between px-5 py-3">
                                 <dt class="text-slate-500">Mora mensual</dt>
@@ -310,9 +325,11 @@
                     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <h2 class="text-sm font-semibold text-slate-800">Cómo se calcula</h2>
                         <ul x-show="!isIrregular" class="mt-3 space-y-2 text-xs leading-relaxed text-slate-500">
-                            <li class="flex gap-2"><span class="mt-0.5 text-indigo-500">•</span> La cuota se obtiene con PMT usando la tasa mensual (tasa anual ÷ 12).</li>
-                            <li class="flex gap-2"><span class="mt-0.5 text-indigo-500">•</span> El interés de cada cuota es el saldo pendiente × tasa anual ÷ 12.</li>
-                            <li class="flex gap-2"><span class="mt-0.5 text-indigo-500">•</span> Los vencimientos son mensuales y conservan el día del primer pago.</li>
+                            <li class="flex gap-2" x-show="tipoPlan === 'tasa12'"><span class="mt-0.5 text-indigo-500">•</span> La cuota se obtiene con PMT usando la tasa anual ÷ 12.</li>
+                            <li class="flex gap-2" x-show="tipoPlan === 'tasa365'"><span class="mt-0.5 text-indigo-500">•</span> La cuota se obtiene con PMT usando la tasa anual ÷ 365.</li>
+                            <li class="flex gap-2" x-show="tipoPlan === 'tasa12'"><span class="mt-0.5 text-indigo-500">•</span> El interés de cada cuota es el saldo pendiente × tasa anual ÷ 12.</li>
+                            <li class="flex gap-2" x-show="tipoPlan === 'tasa365'"><span class="mt-0.5 text-indigo-500">•</span> El interés de cada cuota es el saldo pendiente × tasa anual ÷ 365.</li>
+                            <li class="flex gap-2"><span class="mt-0.5 text-indigo-500">•</span> Los vencimientos siguen la frecuencia elegida; en mensual conservan el día del primer pago.</li>
                             <li class="flex gap-2"><span class="mt-0.5 text-indigo-500">•</span> La última cuota ajusta el saldo restante para cerrar el contrato.</li>
                             <li class="flex gap-2"><span class="mt-0.5 text-indigo-500">•</span> La mora se calcula aparte sobre el capital vencido, a 30 días por mes, y puede pagarse aunque se salde el préstamo.</li>
                         </ul>

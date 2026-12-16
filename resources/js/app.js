@@ -27,6 +27,38 @@ const addMonthsAnchored = (date, months) => {
     return next;
 };
 
+const addDays = (date, days) => {
+    const next = new Date(date.getTime());
+    next.setDate(next.getDate() + days);
+
+    return next;
+};
+
+const DIAS_POR_FRECUENCIA = { semanal: 7, bisemanal: 14, quincenal: 15 };
+
+const nextDueDate = (frecuencia, base, numero) => {
+    if (!base || numero === 1 || frecuencia === 'unico') {
+        return base ? new Date(base.getTime()) : null;
+    }
+
+    const dias = DIAS_POR_FRECUENCIA[frecuencia];
+
+    if (dias) {
+        return addDays(base, dias * (numero - 1));
+    }
+
+    return addMonthsAnchored(base, numero - 1);
+};
+
+const FRECUENCIA_LABELS = {
+    unico: 'Pago único',
+    semanal: 'Cada semana',
+    bisemanal: 'Cada dos semanas',
+    quincenal: 'Cada 15 días',
+    mensual: 'Cada mes',
+    personalizada: 'Personalizada',
+};
+
 const formatDate = (date) => {
     if (!date) {
         return '—';
@@ -53,6 +85,7 @@ document.addEventListener('alpine:init', () => {
         tasaMora: config.tasaMora ?? 5,
         plazo: config.plazo ?? 30,
         frecuencia: config.frecuencia ?? 'mensual',
+        tipoPlan: config.tipoPlan ?? 'tasa12',
         modalidad: config.modalidad ?? 'plan',
         fechaDesembolso: config.fechaDesembolso ?? '',
         fechaPrimerPago: config.fechaPrimerPago ?? '',
@@ -69,6 +102,7 @@ document.addEventListener('alpine:init', () => {
             this.$watch('monto', () => this.syncPreview());
             this.$watch('tasa', () => this.syncPreview());
             this.$watch('plazo', () => this.syncPreview());
+            this.$watch('tipoPlan', () => this.syncPreview());
             this.$watch('modalidad', (value) => {
                 if (value === 'irregular') {
                     this.frecuencia = 'unico';
@@ -107,6 +141,10 @@ document.addEventListener('alpine:init', () => {
             return !this.isIrregular && this.frecuencia === 'unico';
         },
 
+        get frecuenciaLabel() {
+            return FRECUENCIA_LABELS[this.frecuencia] ?? 'Cada mes';
+        },
+
         get schedule() {
             if (this.isIrregular) {
                 return [];
@@ -120,7 +158,7 @@ document.addEventListener('alpine:init', () => {
                 return [];
             }
 
-            const tasaPeriodo = tasa / 100 / 12;
+            const tasaPeriodo = tasa / 100 / (this.tipoPlan === 'tasa365' ? 365 : 12);
             const pagoExacto = tasaPeriodo > 0
                 ? (monto * tasaPeriodo) / (1 - Math.pow(1 + tasaPeriodo, -plazo))
                 : monto / plazo;
@@ -136,17 +174,15 @@ document.addEventListener('alpine:init', () => {
             if (!fecha) {
                 fecha = parseDate(this.fechaDesembolso);
 
-                if (fecha && !this.isSingle) {
-                    fecha = addMonthsAnchored(fecha, 1);
+                if (fecha) {
+                    fecha = nextDueDate(this.frecuencia, fecha, 2);
                 }
             }
 
             const fechaBase = fecha ? new Date(fecha.getTime()) : null;
 
             for (let numero = 1; numero <= plazo; numero++) {
-                const fechaVencimiento = fechaBase
-                    ? addMonthsAnchored(fechaBase, numero - 1)
-                    : null;
+                const fechaVencimiento = nextDueDate(this.frecuencia, fechaBase, numero);
 
                 const interesExacto = saldoExacto * tasaPeriodo;
                 const capitalExacto = numero === plazo
@@ -235,7 +271,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            const next = this.isSingle ? desembolso : addMonthsAnchored(desembolso, 1);
+            const next = nextDueDate(this.frecuencia, desembolso, 2);
             const month = String(next.getMonth() + 1).padStart(2, '0');
             const day = String(next.getDate()).padStart(2, '0');
 

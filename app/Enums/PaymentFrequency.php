@@ -64,9 +64,8 @@ enum PaymentFrequency: string
     }
 
     /**
-     * Opciones disponibles al crear un contrato. El plan se genera siempre con
-     * vencimientos mensuales, así que solo se ofrecen pago único y mensual.
-     * Las demás frecuencias se conservan para contratos heredados.
+     * Opciones disponibles al crear un contrato. El plan respeta la frecuencia
+     * elegida; `personalizada` queda reservada para planes irregulares heredados.
      *
      * @return array<string, string>
      */
@@ -74,6 +73,9 @@ enum PaymentFrequency: string
     {
         return collect([
             self::Unico,
+            self::Semanal,
+            self::Bisemanal,
+            self::Quincenal,
             self::Mensual,
         ])
             ->mapWithKeys(fn (self $frequency) => [$frequency->value => $frequency->label()])

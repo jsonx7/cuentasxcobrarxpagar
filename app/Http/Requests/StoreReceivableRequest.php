@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\PaymentFrequency;
 use App\Enums\ReceivableModality;
+use App\Enums\ReceivablePlanType;
 use App\Models\Client;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -42,6 +43,7 @@ class StoreReceivableRequest extends FormRequest
                 : ($frecuencia === PaymentFrequency::Unico->value ? 1 : $this->input('plazo')),
             'frecuencia' => $frecuencia,
             'modalidad' => $modalidad,
+            'tipo_plan' => $this->input('tipo_plan') ?: ReceivablePlanType::Tasa12->value,
             'fecha_desembolso' => $this->input('fecha_desembolso') ?: now()->toDateString(),
             'fecha_primer_pago' => $esIrregular
                 ? ($fechaVencimiento ?: $this->input('fecha_primer_pago'))
@@ -72,6 +74,7 @@ class StoreReceivableRequest extends FormRequest
             ],
             'frecuencia' => ['required', Rule::in(array_keys(PaymentFrequency::createOptions()))],
             'modalidad' => ['required', Rule::in(array_keys(ReceivableModality::options()))],
+            'tipo_plan' => ['required', Rule::in(array_keys(ReceivablePlanType::options()))],
             'fecha_desembolso' => ['required', 'date'],
             'fecha_primer_pago' => [
                 'nullable',
@@ -114,6 +117,7 @@ class StoreReceivableRequest extends FormRequest
             'plazo.required' => 'Indica el plazo en meses.',
             'plazo.min' => 'El plazo debe tener al menos un mes.',
             'modalidad.required' => 'Selecciona la modalidad del contrato.',
+            'tipo_plan.required' => 'Selecciona el tipo de plan.',
             'fecha_primer_pago.after_or_equal' => 'La primera fecha de pago no puede ser anterior al desembolso.',
             'fecha_vencimiento.required' => 'Indica la fecha de vencimiento del plazo.',
             'fecha_vencimiento.after_or_equal' => 'La fecha de vencimiento no puede ser anterior al desembolso.',
@@ -136,6 +140,7 @@ class StoreReceivableRequest extends FormRequest
             'plazo' => 'plazo en meses',
             'frecuencia' => 'frecuencia de pago',
             'modalidad' => 'modalidad',
+            'tipo_plan' => 'tipo de plan',
             'fecha_desembolso' => 'fecha de desembolso',
             'fecha_primer_pago' => 'primera fecha de pago',
             'fecha_vencimiento' => 'fecha de vencimiento',

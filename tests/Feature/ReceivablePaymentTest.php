@@ -287,8 +287,14 @@ class ReceivablePaymentTest extends TestCase
 
         $this->actingAs($admin)->get(route('receivables.show', $receivable))
             ->assertOk()
-            ->assertSee('show({ id: '.$primera->id.', monto: '.$primera->saldo.' })', false)
-            ->assertDontSee('show({ id: '.$primera->id.', monto: '.$primera->saldo.', mora:', false);
+            ->assertSee(
+                'show({ id: '.$primera->id.", label: 'Cuota #".$primera->numero."', monto: ".$primera->saldo.' })',
+                false,
+            )
+            ->assertDontSee(
+                'show({ id: '.$primera->id.", label: 'Cuota #".$primera->numero."', monto: ".$primera->saldo.', mora:',
+                false,
+            );
 
         $this->actingAs($admin)->post(route('payments.store', $receivable), [
             'monto' => 100,

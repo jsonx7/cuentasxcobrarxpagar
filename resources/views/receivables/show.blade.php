@@ -247,6 +247,9 @@
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Tasa anual / mora</p>
                     <p class="mt-1 text-slate-800">{{ number_format((float) $receivable->tasa_interes_anual, 2) }}% / {{ number_format((float) $receivable->tasa_mora_mensual, 2) }}%</p>
+                    @if (! $esIrregular)
+                        <p class="mt-0.5 text-xs text-indigo-600">{{ $receivable->tipo_plan->label() }}</p>
+                    @endif
                 </div>
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Registrado por</p>

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\InstallmentStatus;
 use App\Enums\PaymentFrequency;
 use App\Enums\ReceivableModality;
+use App\Enums\ReceivablePlanType;
 use App\Enums\ReceivableStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'codigo', 'client_id', 'monto', 'tasa_interes_anual', 'plazo', 'frecuencia', 'modalidad',
-    'fecha_desembolso', 'fecha_primer_pago', 'fecha_vencimiento', 'cuota', 'interes_total',
+    'tipo_plan', 'fecha_desembolso', 'fecha_primer_pago', 'fecha_vencimiento', 'cuota', 'interes_total',
     'total_a_pagar', 'tasa_mora_mensual', 'estado', 'observaciones', 'created_by',
 ])]
 class Receivable extends Model
@@ -33,6 +34,7 @@ class Receivable extends Model
             'plazo' => 'integer',
             'frecuencia' => PaymentFrequency::class,
             'modalidad' => ReceivableModality::class,
+            'tipo_plan' => ReceivablePlanType::class,
             'fecha_desembolso' => 'date',
             'fecha_primer_pago' => 'date',
             'fecha_vencimiento' => 'date',

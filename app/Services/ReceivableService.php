@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\PaymentFrequency;
 use App\Enums\PaymentMethod;
 use App\Enums\ReceivableModality;
+use App\Enums\ReceivablePlanType;
 use App\Enums\ReceivableStatus;
 use App\Models\Installment;
 use App\Models\Payment;
@@ -43,12 +44,14 @@ class ReceivableService
                 : PaymentFrequency::from($data['frecuencia']);
 
             $fechaDesembolso = Carbon::parse($data['fecha_desembolso'] ?? today());
+            $tipoPlan = $this->planType($data);
             $plan = $this->amortization->build(
                 (float) $data['monto'],
                 (float) ($data['tasa_interes_anual'] ?? config('cuentas.tasa_interes_default', 8)),
                 (int) ($data['plazo'] ?? 1),
                 $frecuencia,
                 $data['fecha_primer_pago'] ?? today(),
+                $tipoPlan,
             );
 
             $codigo = filled($data['codigo'] ?? null)
@@ -63,6 +66,7 @@ class ReceivableService
                 'plazo' => $plan['plazo'],
                 'frecuencia' => $frecuencia->value,
                 'modalidad' => ReceivableModality::Plan->value,
+                'tipo_plan' => $tipoPlan->value,
                 'fecha_desembolso' => $fechaDesembolso->toDateString(),
                 'fecha_primer_pago' => Carbon::parse($data['fecha_primer_pago'] ?? today())->toDateString(),
                 'cuota' => $plan['cuota'],
@@ -110,6 +114,7 @@ class ReceivableService
                 'plazo' => count($rows),
                 'frecuencia' => PaymentFrequency::Mensual->value,
                 'modalidad' => ReceivableModality::Plan->value,
+                'tipo_plan' => $this->planType($data)->value,
                 'fecha_desembolso' => $fechaDesembolso->toDateString(),
                 'fecha_primer_pago' => Carbon::parse($data['fecha_primer_pago'] ?? $primeraFecha)->toDateString(),
                 'cuota' => round((float) ($data['cuota'] ?? 0), 2),
@@ -169,6 +174,7 @@ class ReceivableService
                 'plazo' => $plazo,
                 'frecuencia' => PaymentFrequency::Unico->value,
                 'modalidad' => ReceivableModality::Irregular->value,
+                'tipo_plan' => ReceivablePlanType::Tasa12->value,
                 'fecha_desembolso' => $fechaDesembolso->toDateString(),
                 'fecha_primer_pago' => $fechaVencimiento->toDateString(),
                 'fecha_vencimiento' => $fechaVencimiento->toDateString(),
@@ -527,5 +533,19 @@ class ReceivableService
         if ($receivable->estado !== $estado) {
             $receivable->update(['estado' => $estado->value]);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function planType(array $data): ReceivablePlanType
+    {
+        $tipo = $data['tipo_plan'] ?? ReceivablePlanType::Tasa12;
+
+        if (! $tipo instanceof ReceivablePlanType) {
+            $tipo = ReceivablePlanType::tryFrom((string) $tipo) ?? ReceivablePlanType::Tasa12;
+        }
+
+        return $tipo;
     }
 }
